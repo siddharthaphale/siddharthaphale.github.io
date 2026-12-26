@@ -1,0 +1,406 @@
+import { MazeExample, BestOfK, RetrievalPlots, ProgressPlots, CandidateRanks } from '../components/CriticFigures.jsx'
+
+<article className="lilian-post">
+
+<ArticleContents>
+<div className="inner">
+
+- [The maze junction](#two-rankings-that-sound-like-one)
+- [The training objective](#the-optimum-is-fine-trained-critics-are-not-the-optimum)
+- [When more choices hurt](#why-best-of-k-finds-the-errors)
+- [A test with known values](#a-problem-where-we-know-the-right-answer)
+- [Retrieval on OGBench](#ogbench-great-retrieval-weak-progress-ordering)
+- [Choosing among 64 moves](#same-state-same-goal-same-candidates)
+- [What helped on PointMaze](#what-closes-the-gap)
+- [Takeaways](#takeaways)
+
+</div>
+</ArticleContents>
+
+<header className="post-header">
+  <h1 className="post-title">{props.title}</h1>
+  <div className="post-links">
+    <div className="post-meta">
+      <span>Ayushman Singh &amp; Siddharth Aphale</span>
+      <span>18 min<span className="read-label"> read</span></span>
+    </div>
+    <a className="paper" href="https://openreview.net/forum?id=GvQygWeOsY" target="_blank" rel="noreferrer">OpenReview</a>
+    <a className="paper" href="https://arxiv.org/abs/2607.27422" target="_blank" rel="noreferrer">arXiv</a>
+    <a className="code" href="https://github.com/siddharthaphale/crl-ordering" target="_blank" rel="noreferrer">Code</a>
+    <a className="poster" href="/blog/assets/contrastive-critic-limits/poster-crl-ordering.pdf" target="_blank" rel="noreferrer">Poster</a>
+  </div>
+</header>
+
+<div className="post-content">
+
+<h2 id="two-rankings-that-sound-like-one">Which way out of the maze?</h2>
+
+Imagine a maze with several exits. Two paths from the same junction lead to the east exit.
+One goes straight there. The other takes a long detour.
+
+Show a model the first step along either path. It might correctly predict the east exit
+both times. Now tell it which exit you want. Can it pick the move that gets you there sooner?
+
+The first question asks the model to rank possible *goals* for a given move. The second asks it
+to rank possible *moves* for a given goal. We wanted to know how much success on the first test
+tells us about the second.
+
+<figure id="maze-rankings">
+  <MazeExample />
+  <ArticleImage originalOnly src="/blog/assets/contrastive-critic-limits/retrieval_to_selection_teaser.svg" alt="Left: training ranks a future goal above a random goal for one state-action anchor. Right: deployment ranks actions from one state toward one goal, where a detour scores higher than the direct action." />
+  <figcaption>The critic predicts the east exit for both routes and gives the detour a higher score.</figcaption>
+</figure>
+
+To choose a move, an agent can use two models. The *policy* proposes $K$ moves.
+The *critic* scores each one. The agent takes the move with the highest score.
+This is *best-of-$K$ selection*.
+
+Diffusion and flow policies can generate many plausible actions [[1]](https://arxiv.org/abs/2303.04137).
+Researchers use critics both to guide generation and to rerank the results
+[[2]](https://arxiv.org/abs/2208.06193)[[3]](https://arxiv.org/abs/2304.12824)[[4]](https://arxiv.org/abs/2502.02538).
+
+We studied **contrastive critics** [[5]](https://arxiv.org/abs/2206.07568). To train one,
+we show it a state $s$ and the action $a$ the agent took there. We give it a goal $g$ the agent
+reached later and other goals sampled at random. Its job is to give the future goal a higher
+score. We call this task *goal retrieval*.
+
+The critic encodes the state and action together as one vector and the goal as another.
+The simplest version scores the pair with a dot product,
+
+$$
+f_\theta(s,a,g) = \phi_\theta(s,a)^\top \psi_\theta(g),
+$$
+
+which we call the *raw bilinear* score. If we first scale each vector to unit length,
+we get the *cosine* score. Both worked well for retrieval across eight benchmark tasks.
+Yet in a separate test where we could calculate the value of every move, both chose
+worse moves on average than a random pick.
+
+---
+
+<h2 id="the-optimum-is-fine-trained-critics-are-not-the-optimum">What the training objective guarantees</h2>
+
+Why expect a critic trained to recognize goals to choose good actions at all?
+The answer depends on how we sample the goals.
+
+Let $\pi$ be the *behavior policy*, the rule the agent followed when it collected the data.
+Suppose we sample goals from its future trajectory, giving earlier visits more weight.
+Write $p^\pi(g \mid s,a)$ for that discounted distribution and $p(g)$ for the distribution
+we draw random goals from. The score that minimizes the binary contrastive loss over the
+full distribution has a simple form [[5]](https://arxiv.org/abs/2206.07568).
+
+$$
+f^\star(s,a,g) = \log \frac{p^\pi(g \mid s,a)}{p(g)} + c .
+$$
+
+At the junction, suppose we want the east exit. The denominator $p(g)$ and the constant $c$
+stay the same for every move. The logarithm preserves order, so the move with the highest
+discounted probability of reaching the exit also has the highest score. That discounted
+probability is the goal-conditioned value under $\pi$.
+
+The guarantee applies to actions the behavior policy takes. If it never takes a particular
+action at that junction, the training objective leaves that score unconstrained. Even for
+familiar actions, a network trained on finite data can make ranking errors. And changing
+the policy that takes the remaining steps can change which first move is best.
+
+Finally, the derivation lets the score take any real value. A cosine score lies between
+$-1$ and $1$ and generally cannot represent the full log ratio. The derivation alone gives us
+no guarantee about its ranking.
+
+---
+
+<h2 id="why-best-of-k-finds-the-errors">Why more choices can make an error worse</h2>
+
+Suppose the critic consistently gives a few bad moves higher scores than any good one.
+If the policy rarely proposes those moves, the mistake might go unnoticed. Asking for more
+options makes it more likely that the mistake will decide what the agent does.
+
+Let $p$ be the probability that a single proposal falls in this set of overrated moves.
+With $K$ independent proposals, the probability of seeing at least one is
+
+$$
+1 - (1 - p)^K ,
+$$
+
+which approaches 1 as $K$ grows for any $p > 0$. Even if $p$ is only 1%, the chance
+is about 8% with eight candidates and 92% with 256.
+A similar effect shows up when we draw many responses from a language model and keep the
+one a learned reward model scores highest [[6]](https://arxiv.org/abs/2210.10760).
+
+Where might those high scores come from? A critic may have to extrapolate to actions it
+never saw during training. A raw dot product can grow simply because a vector gets longer.
+A cosine score avoids that problem but can still favor the wrong direction. To tell these
+cases apart, we needed a setting where we could check every choice.
+
+---
+
+<h2 id="a-problem-where-we-know-the-right-answer">A test where we can score every move</h2>
+
+Place a point at position $s$ on a plane. An action $a$ moves it to $s' = s + a$.
+We want to land as close as possible to the goal $g$ in one move, so we define the value
+as the negative distance left to travel.
+
+$$
+Q^\star(s,a,g) = -\lVert s + a - g \rVert .
+$$
+
+We can now measure **regret** in units of distance. If the best available move leaves the
+point 0.1 units from the goal and the chosen move leaves it 0.4 units away, the regret is 0.3.
+
+Every action in the training data lay inside a disk of radius $R$. We chose goals the agent
+could reach with a move strictly inside that disk. At test time, we also offered moves outside
+it. We call these *off-support* moves. We could now tell how often a critic chose one and
+how much that choice cost.
+
+We trained four critics on the same data with the same training budget.
+
+- **Raw bilinear** and **cosine** used the two contrastive scores above.
+- **Hybrid** also learned to predict value through an auxiliary temporal difference (TD) objective. It still chose moves by cosine similarity.
+- **TD-Q** chose moves by predicted value. We trained it with Bellman regression, which uses the reward for a step and the estimated value of what follows.
+
+We gave every critic the same sets of 256 moves. At $R = 0.40$, 71% of the candidates lay
+outside the disk. A critic that ignored the goal and picked uniformly at random would therefore
+go outside 71% of the time. We could also calculate its expected regret exactly.
+
+| Critic | Regret | Off-support picks |
+|:---|---:|---:|
+| TD-Q | **0.078 ± 0.053** | **1 ± 2%** |
+| Raw bilinear | 0.978 ± 0.106 | 94 ± 8% |
+| Cosine | 0.644 ± 0.346 | 60 ± 37% |
+| Hybrid | 0.856 ± 0.236 | 78 ± 22% |
+| Random pool action | 0.570 | 71% |
+
+<p className="table-caption">Table 1. Each trained critic’s results show the mean and standard deviation across five seeds at $R = 0.40$ and $K = 256$. Lower regret means the chosen move landed closer to the goal. The last row averages over every candidate in the fixed sets.</p>
+
+All three contrastive methods had higher mean regret than a random pick. The raw critic
+chose an off-support move 94% of the time. Cosine normalization reduced this to 60%, but
+the results varied widely across training runs. TD-Q came closest to the best available move.
+
+The same test let us vary the number of candidates. If we doubled the number of choices,
+would the critic find a better move or just one it liked more? As we went from one move
+to 256, all four critics gave their chosen moves higher scores.
+
+<figure>
+  <BestOfK />
+  <ArticleImage originalOnly src="/blog/assets/contrastive-critic-limits/controlled_best_of_k.svg" alt="Two panels against number of candidates K. Left: selected critic score rises with K for every critic. Right: true value of the selected action rises for TD-Q but falls for raw bilinear, cosine, and hybrid." />
+  <figcaption>Only TD-Q chose better moves on average when given more options.</figcaption>
+</figure>
+
+The distance we measure here is specific to this one-step problem. The earlier derivation
+concerns the goals an agent reaches over time under a particular policy. To see how well
+the scores track progress over many steps, we turned to recorded trajectories.
+
+---
+
+<h2 id="ogbench-great-retrieval-weak-progress-ordering">Do higher scores mean the goal is closer?</h2>
+
+We tested goal retrieval on eight tasks from OGBench [[7]](https://arxiv.org/abs/2410.20092).
+Four involve navigation (PointMaze, AntMaze, HumanoidMaze and AntSoccer) and four involve
+manipulating objects (Cube-single, Cube-double, Scene and Puzzle).
+
+For each task, we sampled 3,000 state–action pairs from the training data. We asked the
+critic to distinguish a goal the agent later reached from a random goal taken from a
+different trajectory. We measured how well it separated the two using the area under the
+receiver operating characteristic curve (AUC). A random ranking scores 0.5 and a perfect
+ranking scores 1. Both the raw and cosine critics scored **0.96–1.00** across the eight tasks.
+
+On the four navigation tasks, we could also ask how soon the agent reached each goal.
+If the agent arrived $d$ steps later, we gave the example a progress score of $\gamma^d$,
+with a discount factor of $\gamma = 0.99$. A goal two steps away gets a
+higher score than one twenty steps away.
+
+We compared the critic’s ranking with this progress ranking using Kendall’s $\tau_b$.
+A value of 1 means the rankings agree and −1 means they’re reversed. At 0, the rankings
+agree on as many pairs as they disagree on.
+
+The raw critic reached $\tau_b$ of 0.22–0.27 on the three mazes and fell slightly below
+zero on AntSoccer. Cosine was close to zero or negative on all four tasks. TD-Q reached
+0.49–0.79. Its training target already rewards reaching goals sooner, so we expected it
+to do well on this measure.
+
+We also looked at how scores changed with distance in the three mazes. For each critic,
+we rescaled the scores so nearby goals averaged 1 and random goals averaged 0.
+
+<figure>
+  <RetrievalPlots />
+  <ArticleImage originalOnly src="/blog/assets/contrastive-critic-limits/good_rankers.svg" alt="Left: retrieval AUC against progress-ordering Kendall tau; contrastive critics cluster at high AUC and low tau, TD-Q at high tau. Right: positive-pair score against temporal distance to goal; contrastive scores stay flat while TD-Q falls with distance." />
+  <figcaption>The contrastive critics identified goals accurately even when they ranked progress poorly.</figcaption>
+</figure>
+
+A critic could still make good choices if it reliably put the best actions first and
+only mixed up the rest. To check the high scores, we sorted the examples by critic score,
+divided them into ten equally sized groups and measured average progress in each group.
+
+<figure id="progress-by-score">
+  <ProgressPlots />
+  <ArticleImage originalOnly src="/blog/assets/contrastive-critic-limits/calibration.svg" alt="Four panels, one per navigation task, plotting mean progress target against critic-score percentile. TD-Q rises steadily into the top percentiles; the contrastive critics flatten or turn down there." />
+  <figcaption>At the highest scores, average progress rose for TD-Q and often stalled or fell for the contrastive critics.</figcaption>
+</figure>
+
+Could we fix this by rescaling the scores? Any strictly increasing transformation
+leaves every example in the same group. It also leaves the detour ahead of the direct route.
+
+There’s a more important limit to both plots. They compare examples from different states
+with different goals. A critic might score one junction too generously and still pick the
+best move at each junction. We needed to compare actions *at the same junction*.
+
+---
+
+<h2 id="same-state-same-goal-same-candidates">Which action does the critic choose?</h2>
+
+We sampled 1,500 state–goal pairs from each maze’s validation data. For each pair,
+we asked a goal-conditioned diffusion policy to propose 64 actions. We repeated this
+five times and saved the five sets. Every critic saw exactly the same choices.
+
+We didn’t know the exact value of each action, so we trained three separate value models
+and used their average as a reference. For a ranking to be useful, the differences between
+actions had to be large compared with the disagreement among the models. We required that
+to hold for at least three of the five sets for a given state and goal.
+
+Only PointMaze met the reliability criteria we set for a task before looking at the
+critics’ scores. In that maze, **688 of the 1,500 state–goal pairs** gave us a reliable
+enough reference to compare rankings.
+
+We measured how closely each critic ranked the 64 actions compared with the reference
+($\tau_b$) and how much value its top choice gave up (normalized regret, or NRegret).
+A critic can get the best move right even if it mixes up the next 63, so the two measures
+tell us different things.
+
+| Critic | $\tau_b$ at $K{=}64$ | NRegret at $K{=}64$ |
+|:---|---:|---:|
+| TD-Q | **0.90 ± 0.02** | **0.04 ± 0.01** |
+| Raw bilinear | 0.41 ± 0.01 | 0.66 ± 0.02 |
+| Cosine | 0.23 ± 0.01 | 1.15 ± 0.02 |
+| Hybrid | 0.37 ± 0.01 | 0.76 ± 0.02 |
+
+<p className="table-caption">Table 2. Rankings and choices on the 688 PointMaze queries, averaged over three training seeds with standard deviations. A normalized regret of 0 matches the reference choice. A value of 1 matches the average candidate. Higher values mean the critic did worse than that average.</p>
+
+TD-Q’s ranking came closest to the reference at $\tau_b = 0.90$. The best of the three
+contrastive methods in Table 2 reached 0.41. The cosine critic’s top choice was worth
+less on average than a random pick from the same set.
+
+<figure id="pointmaze-candidate-ranks">
+  <CandidateRanks />
+  <ArticleImage originalOnly src="/blog/assets/contrastive-critic-limits/pointmaze_candidate_ranks.svg" alt="Left: one PointMaze candidate pool colored by reference percentile, with each critic's selected action marked. Right: distribution of the selected action's reference percentile over 688 queries; TD-Q concentrates near 100, the contrastive critics spread widely around 40 to 60." />
+  <figcaption>Across 688 PointMaze queries, TD-Q’s median choice ranked at the 100th percentile.</figcaption>
+</figure>
+
+### Taking the chosen action
+
+In the simpler one-step test, we could calculate each action’s value exactly. On PointMaze,
+our reference models and TD-Q all learned to predict value. That shared objective could
+favor TD-Q in a ranking comparison. How much reward did its choices actually earn?
+
+We restored the simulator to the same state for each critic, took its preferred action
+and let the same policy control every subsequent step. We compared the total discounted
+reward with what the agent earned after a random first move.
+
+On PointMaze, the average gains were 0.012 for TD-Q, 0.007 for raw bilinear and 0.005 for
+hybrid. Cosine’s gain was close to zero. In paired comparisons, TD-Q had a clear advantage
+over cosine and hybrid. We couldn’t distinguish its return from raw bilinear’s with the
+same confidence. The large difference in their rankings translated into a much smaller
+difference in what the agent earned.
+
+### Testing every move in AntMaze
+
+The learned reference was too uncertain on AntMaze
+and HumanoidMaze. In a separate, preregistered AntMaze experiment, we ran every candidate
+action in the simulator for 300 queries and ranked actions by the returns we measured.
+
+The raw and cosine critics still scored 0.994 and 0.989 on retrieval AUC. Their correlations
+with the measured action rankings were just 0.016 and 0.012. TD-Q reached 0.045.
+Its lead over the raw and cosine critics was much smaller than on PointMaze. In both
+comparisons, it fell short of the 0.10 improvement we had specified in advance.
+
+We also checked whether similar actions tended to yield similar returns. Across the 208
+queries where returns varied, the median Spearman correlation between the distance separating
+two actions and the difference in their returns was 0.054. That weak relationship may help
+explain why all four critics struggled here. It leaves open whether a different critic
+could learn a better ranking.
+
+---
+
+<h2 id="what-closes-the-gap">What helped on PointMaze?</h2>
+
+TD-Q differed from the raw contrastive critic in two ways. It learned to predict value,
+and it processed the state, action and goal together in a multilayer perceptron (MLP).
+Which change mattered more?
+
+We trained both architectures with both objectives and repeated the PointMaze comparison
+using the same sets of 64 actions.
+
+| | Bilinear score | Joint-input MLP |
+|:---|---:|---:|
+| Contrastive | 0.41 [0.66] | 0.46 [0.56] |
+| TD / Bellman | 0.70 [0.33] | **0.90 [0.04]** |
+
+<p className="table-caption">Table 3. Each cell gives Kendall’s $\tau_b$ followed by normalized regret in brackets. Read down a column to compare training objectives and across a row to compare architectures.</p>
+
+With the bilinear architecture, switching to Bellman regression raised $\tau_b$ from
+0.41 to 0.70. With the joint-input network, it raised $\tau_b$ from 0.46 to 0.90.
+The architecture mattered too. Its effect was larger when the critic learned to predict
+value. For either architecture, changing the training objective made the bigger difference.
+
+**Could normalization help?** In the one-step problem, the cosine critic chose fewer
+moves outside the training disk than the raw critic. In PointMaze the candidates were
+already within the range of the training data. Here the cosine critic ranked them less
+accurately. We also checked the length of the state–action vector alone. It had almost
+no correlation with progress.
+
+**Can one model do both jobs?** We tried separate encoders with two outputs, one
+trained to predict value and one trained for retrieval. On the three mazes the value
+output reached progress correlations of 0.59–0.79 while the cosine output kept retrieval
+AUC above 0.96. These are the across-query measures from the earlier plots.
+
+The comparison in Table 3 covers two training objectives. We didn’t test quasimetric
+or temporal-distance methods [[8]](https://arxiv.org/abs/2304.01203)[[9]](https://arxiv.org/abs/2406.17098)
+or stabilized contrastive training [[10]](https://arxiv.org/abs/2306.03346). Would the
+critic choose better actions if we trained it to calibrate value estimates with
+Cal-QL [[11]](https://arxiv.org/abs/2303.05479) or to rank actions directly with
+RankQ [[12]](https://arxiv.org/abs/2605.11151)?
+
+---
+
+## Takeaways
+
+A critic can recognize the east exit and still send the agent on a detour. On PointMaze,
+training the critic to predict value improved its ranking of the available moves more
+than changing the network architecture. When we ran the chosen moves in the simulator,
+the difference in return between TD-Q and the raw critic was small and uncertain.
+
+<div className="callout callout-recipe">
+<span className="callout-label">How to test a critic for action selection</span>
+
+1. **Fix the choices.** Give every critic the same state, goal and candidate actions. Include a critic trained to predict value.
+2. **Check the ranking and the winner.** Compare rankings with a reliable reference using Kendall’s $\tau_b$. Measure the chosen action’s regret and, where possible, its return in simulation.
+3. **Vary the number of candidates.** As $K$ grows, check whether a higher winning score leads to a better action.
+
+</div>
+
+Our experiments focused on individual decisions. An important open question is how errors
+in action ranking accumulate over longer horizons. Understanding when an agent can recover
+from a poor choice, and when that choice changes the rest of its trajectory, could help us
+design better objectives for action selection.
+
+---
+
+## References
+
+<ol className="references">
+  <li>Chi et al. <a href="https://arxiv.org/abs/2303.04137" target="_blank" rel="noreferrer">"Diffusion Policy: Visuomotor Policy Learning via Action Diffusion."</a> <em>RSS</em>, 2023.</li>
+  <li>Wang et al. <a href="https://arxiv.org/abs/2208.06193" target="_blank" rel="noreferrer">"Diffusion Policies as an Expressive Policy Class for Offline Reinforcement Learning."</a> <em>Diffusion-QL (ICLR)</em>, 2023.</li>
+  <li>Lu et al. <a href="https://arxiv.org/abs/2304.12824" target="_blank" rel="noreferrer">"Contrastive Energy Prediction for Exact Energy-Guided Diffusion Sampling in Offline Reinforcement Learning."</a> <em>QGPO (ICML)</em>, 2023.</li>
+  <li>Park et al. <a href="https://arxiv.org/abs/2502.02538" target="_blank" rel="noreferrer">"Flow Q-Learning."</a> 2025.</li>
+  <li>Eysenbach et al. <a href="https://arxiv.org/abs/2206.07568" target="_blank" rel="noreferrer">"Contrastive Learning as Goal-Conditioned Reinforcement Learning."</a> <em>NeurIPS</em>, 2022.</li>
+  <li>Gao et al. <a href="https://arxiv.org/abs/2210.10760" target="_blank" rel="noreferrer">"Scaling Laws for Reward Model Overoptimization."</a> <em>ICML</em>, 2023.</li>
+  <li>Park et al. <a href="https://arxiv.org/abs/2410.20092" target="_blank" rel="noreferrer">"OGBench: Benchmarking Offline Goal-Conditioned RL."</a> <em>ICLR</em>, 2025.</li>
+  <li>Wang et al. <a href="https://arxiv.org/abs/2304.01203" target="_blank" rel="noreferrer">"Optimal Goal-Reaching Reinforcement Learning via Quasimetric Learning."</a> <em>ICML</em>, 2023.</li>
+  <li>Myers et al. <a href="https://arxiv.org/abs/2406.17098" target="_blank" rel="noreferrer">"Learning Temporal Distances: Contrastive Successor Features Can Provide a Metric Structure for Decision-Making."</a> <em>ICML</em>, 2024.</li>
+  <li>Zheng et al. <a href="https://arxiv.org/abs/2306.03346" target="_blank" rel="noreferrer">"Stabilizing Contrastive RL: Techniques for Robotic Goal Reaching from Offline Data."</a> <em>ICLR</em>, 2024.</li>
+  <li>Nakamoto et al. <a href="https://arxiv.org/abs/2303.05479" target="_blank" rel="noreferrer">"Cal-QL: Calibrated Offline RL Pre-Training for Efficient Online Fine-Tuning."</a> <em>NeurIPS</em>, 2023.</li>
+  <li>Choi and Xu. <a href="https://arxiv.org/abs/2605.11151" target="_blank" rel="noreferrer">"RankQ: Offline-to-Online Reinforcement Learning via Self-Supervised Action Ranking."</a> 2026.</li>
+</ol>
+
+</div>
+
+</article>

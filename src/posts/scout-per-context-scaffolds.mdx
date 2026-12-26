@@ -1,0 +1,765 @@
+import { ScoutAssistance, ScoutComparison, ScoutFetch, ScoutTasks } from '../components/ScoutFigures.jsx'
+import { ScoutDoorKey, ScoutGranularity, ScoutMethod, ScoutSelfConflict } from '../components/ScoutDetails.jsx'
+
+<article className="lilian-post">
+
+<ArticleContents>
+<div className="inner">
+
+- [What average success hides](#sparse-reward-rl-fails-before-optimization-does)
+- [How SCOUT works](#scaffold-cells-and-per-context-frontiers)
+- [Testing easier starts](#what-scaffolds-buy-access-across-six-settings)
+- [Two groups, one schedule](#when-one-schedule-cant-win)
+- [SCOUT and other curricula](#where-scout-sits-among-curricula)
+- [Pushing and shelf placement](#the-conflict-shows-up-on-unmodified-tasks)
+- [When to share a schedule](#how-fine-does-pacing-have-to-be)
+- [Reusing successful attempts](#scaffolds-without-hand-labels)
+- [What drives the gains](#what-actually-carries-the-win)
+- [Learners and time horizons](#stronger-learners-longer-horizons)
+- [Takeaways](#takeaways)
+
+</div>
+</ArticleContents>
+
+<header className="post-header">
+  <h1 className="post-title">{props.title}</h1>
+  <div className="post-links">
+    <div className="post-meta">
+      <span>Siddharth Aphale &amp; Ayushman Singh</span>
+      <span>34 min<span className="read-label"> read</span></span>
+    </div>
+    <a className="paper" href="https://arxiv.org/abs/2607.26417" target="_blank" rel="noreferrer">arXiv</a>
+    <a className="code" href="https://github.com/siddharthaphale/pcrc" target="_blank" rel="noreferrer">Code</a>
+    <a className="poster" href="/blog/assets/scout/poster-pcrc.pdf" target="_blank" rel="noreferrer">Poster</a>
+  </div>
+</header>
+
+<div className="post-content">
+
+<h2 id="sparse-reward-rl-fails-before-optimization-does">When average success masks failure on harder tasks</h2>
+
+In Meta-World, we trained a simulated robot arm to push an object across a table and
+place it on a shelf. With one shared schedule for reducing assistance across five levels,
+the arm achieved 84% success on pushing and 0% on shelf placement.
+
+Giving each task its own schedule raised shelf-placement success to 76%. Yet grouping
+by task was insufficient in a separate experiment on FetchPickAndPlace. The arm learned
+to reach lower goals first, so the shared schedule withdrew assistance for higher goals
+before the arm was ready.
+
+This raises a fundamental question in curriculum learning. At what granularity should
+we adapt the difficulty of training?
+
+The shelf task illustrates a problem in reinforcement learning (RL) with **sparse rewards**.
+The arm could lift the object most of the way to the shelf or miss it entirely. Both attempts
+get the same reward. Hindsight Experience Replay (HER) [[1]](https://arxiv.org/abs/1707.01495)
+lets the agent learn from a failed attempt by treating a state it reached as the goal. But if
+the arm never grasps the object, there’s no experience of lifting it to reuse.
+
+In a simulator, we can choose where each episode begins. The **reset distribution** describes
+how often the agent gets each starting state. Starting with the object in the gripper
+lets the arm practice shelf placement, but it skips the approach and the grasp.
+A **reverse curriculum** starts the agent
+near the goal, then moves it back toward the usual starting point as it improves
+[[2]](https://arxiv.org/abs/1707.05300). A related approach adapts the goals themselves
+[[3]](https://arxiv.org/abs/1705.06366). We call a temporary, easier start a **scaffold**.
+
+Each training setup is a **context**. One might place the object close to the shelf.
+Another might require a longer reach. Our method, **SCOUT**, adjusts the help for each
+context separately. When the arm succeeds consistently, we start it earlier in
+the task so it has to do more on its own. If it struggles, we can restore some help.
+
+<div className="callout callout-key">
+<span className="callout-label">Two decisions</span>
+
+**Access.** Can we give the arm useful practice by starting it with the object in its gripper?
+
+**Allocation.** Once we can do that, which setups still need that help? We compared one
+schedule for all setups, one per task, and one per individual setup.
+
+</div>
+
+---
+
+<h2 id="scaffold-cells-and-per-context-frontiers">How SCOUT chooses the next starting point</h2>
+
+For each context, we put the possible starting points in order. On FetchPickAndPlace, for
+example, the easiest start has the object in the gripper near its goal in the air. A harder
+start puts it farther away. At the hardest level, the robot has to pick it up.
+
+Let $\mathcal{X}$ be our set of training contexts. We number the **assistance levels**
+$\ell \in \{0, \ldots, L\}$. Level $\ell{=}0$ is the unassisted **target start**. Larger
+values give the agent more help, with $L$ the easiest start. The reset operator $G(x, \ell)$
+gives the distribution of initial states for context $x$ at level $\ell$.
+
+In the diagram below, each row is a context and each column a level. We call a pair
+$(x, \ell)$ a **scaffold cell**. The active level in row $x$ is its **frontier**, $f_x$.
+We start every row at $L$ and train on the active cells $(x, f_x)$. We always evaluate at
+$\ell{=}0$ on a separate set of contexts the agent never sees in training.
+
+<figure>
+  <ScoutMethod />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig1_method.svg" alt="SCOUT controls a per-context scaffold frontier: context bank grid, learner, and success controller loop" />
+  <figcaption>SCOUT adjusts help for each context separately as the agent succeeds or struggles.</figcaption>
+</figure>
+
+After each attempt, or *rollout*, SCOUT records whether it succeeded. For each cell, it keeps
+an exponential moving average of those binary outcomes, giving the latest outcome weight
+$\beta{=}0.2$. Write $s_x$ for the average at the current level. Once we have enough evidence
+($\geq 15$ rollouts at that cell) and the cooldown has passed, we use this rule to choose a move.
+
+$$
+f_x \leftarrow
+\begin{cases}
+\max(0,\, f_x - 1), & s_x \ge \tau_{\text{high}}\\[2pt]
+\min(L,\, f_x + 1), & s_x \le \tau_{\text{low}}\\[2pt]
+\max(0,\, f_x - 1), & \text{stale} \wedge s_x > \tau_{\text{low}}\\[2pt]
+f_x, & \text{otherwise}
+\end{cases}
+$$
+
+At or above $\tau_{\text{high}}{=}0.8$, we **advance** by removing one level of help.
+At or below $\tau_{\text{low}}{=}0.15$, we **retreat** by restoring one. The third case
+is the **antistall** rule described below.
+
+We check each context once per training iteration. An advance or retreat requires two
+consecutive checks at or beyond the same threshold. We then wait three iterations
+before allowing another move. We keep each cell’s history in case the agent returns to it.
+
+<div className="callout callout-intuition">
+<span className="callout-label">Why try a harder start at 50% success?</span>
+
+Suppose the arm can place the object on the shelf about half the time from its current
+start. At $s_x{=}0.5$, neither threshold tells us to move. We could spend the rest of
+training practicing the same part of the task without ever finding out whether the arm
+can handle a longer reach.
+
+After four eligible checks without a move, we mark the level as *stale*. The **antistall**
+rule lets the arm try one harder start while its success rate is above the lower threshold.
+If success drops far enough, the retreat rule can restore the previous level.
+
+</div>
+
+SCOUT favors practice on cells where the agent succeeds about half the time. It gives extra
+weight to cells with less help and cells the agent hasn’t visited recently. We also sample
+uniformly 10% of the time and cap each cell’s sampling probability at 50%.
+
+The controller changes where episodes start. It leaves the reward, optimizer and policy
+update unchanged. We used it with Soft Actor-Critic (SAC) [[4]](https://arxiv.org/abs/1801.01290)
+with and without HER, and with Proximal Policy Optimization (PPO). The controller can make
+its decisions from success and failure alone, without access to the learner’s value estimates,
+gradients or demonstrations.
+
+---
+
+<h2 id="what-scaffolds-buy-access-across-six-settings">Testing easier starts in six settings</h2>
+
+We first compared SCOUT with training entirely from the target start. In PointMaze we moved
+the starting point along a shortest path to the goal. In MiniGrid [[5]](https://arxiv.org/abs/2306.13831)
+we used positions along a route through rooms or stages of a task that requires a key.
+In Fetch and Meta-World [[6]](https://arxiv.org/abs/1910.10897) we restored intermediate
+states of a successful manipulation.
+
+We measured success on held-out contexts throughout training. An episode counted as a success
+if the agent achieved the goal at least once. The **area under the success curve (AUC)**
+rewards learning early and sustaining that success. Two agents can finish at the same success
+rate and have very different AUCs. Training budgets vary, so we compare AUCs within each task.
+
+We ran each comparison with five or six random seeds. The table gives median final success
+across runs. For DoorKey we count runs that finished at or above 50% success, since some
+agents learned only after the window we used to measure AUC.
+
+| Setting | What changed | Target-start training | SCOUT |
+|:---|:---|---:|---:|
+| In-air FetchPickAndPlace | Solved | 0.00 | 1.00 |
+| MiniGrid MultiRoom | Solved | 0.00 | 1.00 |
+| Meta-World PickPlace | Solved | 0.02 | 0.73 |
+| MiniGrid DoorKey | More runs solved | 3/6 seeds | 6/6 seeds |
+| PointMaze Large | Higher success | 0.19 | 0.30 |
+| PointMaze Medium | Learned earlier | 0.62 (AUC 0.25) | 0.63 (AUC 0.56) |
+
+On the first three tasks, no run trained from the target start reached the 50% threshold.
+On PointMaze Medium, both methods finished near 63% success. The difference was how soon
+the agent learned to navigate the maze. SCOUT more than doubled the AUC there and improved
+AUC in every paired run across the six settings.
+
+<figure id="training-curves">
+  <ScoutTasks />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig_sixtask.svg" alt="Held-out target-start learning curves across six natural settings for target-start, global annealing, and SCOUT" />
+  <figcaption>Both SCOUT and global annealing sped up learning on PointMaze Medium.</figcaption>
+</figure>
+
+How much of that difference came from giving each context its own schedule? Even choosing an
+assistance level at random improved learning. So did **global annealing**, which gradually
+removes help on the same timetable for every context.
+
+Global annealing and SCOUT had nearly identical AUCs on PointMaze Medium and similar results
+on MultiRoom. On Meta-World PickPlace, global annealing led 0.298 to 0.240. SCOUT had a small
+lead on PointMaze Large (0.245 versus 0.230) and a larger one on DoorKey, where global
+annealing made little progress during the measurement window.
+
+These comparisons show how much an easier starting point can help. To find out when the
+schedule itself matters, we needed a test where the robot learned some setups much sooner
+than others.
+
+---
+
+<h2 id="when-one-schedule-cant-win">Two groups that need different amounts of help</h2>
+
+We chose two groups of FetchPickAndPlace setups. In one, the robot moved an object to
+a goal on the table. In the other, it had to carry the object much farther and hold it in
+the air. We deliberately left out the setups in between.
+
+For the table goals, the robot was soon ready to practice the entire motion. Every assisted
+start meant one less chance to practice the grasp. For the goals in the air, the robot
+still needed practice with the object already in its gripper.
+
+SCOUT let us remove help for the first group while keeping it for the second. By the end
+of training, the robot succeeded on nearly every attempt in both groups. With global
+annealing or a synchronized reverse curriculum that moved the start back continuously,
+it solved only the table goals.
+
+A single average can hide this difference. Imagine a robot that solves every table goal and
+misses every goal in the air. With equal group sizes it would score 50%, just like a robot
+that succeeds half the time in each group.
+
+We wanted to know how well the robot learned *both* groups. For each run, we measured AUC
+separately for the two groups and took the lower value. We call that **worst-group AUC**.
+Here are the medians across six runs.
+
+| Method | Worst-group AUC |
+|:---|---:|
+| **SCOUT** | **0.354** |
+| Strongest fixed scaffold | 0.123 |
+| Asynchronous global mixture | 0.022 |
+
+The **asynchronous global mixture** let the robot practice several levels at any point in
+training. As overall success rose, the mixture put more weight on unassisted starts. Every
+context drew from the same distribution, so a table goal and a goal in the air had the same
+chance of getting help. In this test, the mixture scored below even the best fixed level.
+This split between table and in-air goals was the only test where every shared schedule
+we tried, including the mixture, failed to solve both groups with the original starts.
+
+<figure>
+  <ScoutFetch />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig_conflict_results.svg" alt="Fetch worst-group AUC, final success, assistance levels, and a comparison of shelf placement success on Meta-World." />
+  <figcaption>On Fetch, SCOUT kept helping with goals in the air after phasing out help for table goals.</figcaption>
+</figure>
+
+<div className="callout callout-key">
+<span className="callout-label">How consistent was the difference?</span>
+
+SCOUT’s median worst-group AUC was nearly three times that of the best fixed level. It led
+on all six paired runs (exact two-sided sign test, $p{=}0.031$). We repeated the comparison
+with another six seeds. The median paired gain was 0.24, with a 95% bootstrap interval of
+[0.18, 0.38].
+
+We use sign tests to describe consistency across seeds. With six pairs, even a win on
+every seed falls short of statistical significance after we apply the Holm correction
+across the 27 primary comparisons.
+
+</div>
+
+On one held-out setup with a goal in the air, we compared two policies trained with the same
+seed and budget. The policy trained with global annealing never picked up the object. The
+one trained with SCOUT lifted it to the goal and held it there.
+
+### What a shared schedule can represent
+
+Could we have found a better timetable? For a simple example, give each of two contexts
+$a, b$ the same budget of $K{+}1$ episodes and two possible starts
+$\{\text{assisted}, \text{target}\}$. Suppose $a$ needs exactly one assisted episode and
+$K$ episodes of unassisted practice to succeed. For $b$, reverse those requirements.
+
+> **Proposition (informal).** A synchronized schedule gives both contexts the same number
+> of assisted episodes $n_1$. Context $a$ needs $n_1{=}1$ and $b$ needs $n_1{=}K$. For $K>1$
+> no single count works for both. Separate schedules can meet both requirements with the
+> same budget per context.
+
+<details className="derivation">
+<summary>Why the count rules out synchronized schedules</summary>
+
+A synchronized global schedule maps the episode index to a level,
+$\sigma: \{1, \ldots, K{+}1\} \to \{\text{assisted}, \text{target}\}$. We apply the same
+sequence to both contexts, so $a$ and $b$ get the same number of assisted episodes.
+
+$$
+n_1(\sigma) = \big|\{\, t : \sigma(t) = \text{assisted} \,\}\big|.
+$$
+
+By construction $a$ succeeds if and only if $n_1 = 1$, and $b$ succeeds if and only if
+$n_1 = K$. Both hold only if $1 = K$. For $K > 1$ every global $\sigma$ leaves at least one
+context with zero success. We can instead assign $n_1(a){=}1$ and $n_1(b){=}K$. Both
+contexts then succeed in $K{+}1$ episodes apiece.
+
+We chose those requirements to show what a synchronized sequence can express. The example
+says nothing about how an optimizer learns or how practice at one level might help at
+another. A global mixture can give different contexts different counts by chance. That’s why
+we tested it separately.
+
+</details>
+
+---
+
+<h2 id="where-scout-sits-among-curricula">What other curricula change</h2>
+
+Several methods tackle the first decision, *where to practice*. Reverse Curriculum
+Generation [[2]](https://arxiv.org/abs/1707.05300) expands the set of starting states outward
+from the goal. GoalGAN [[3]](https://arxiv.org/abs/1705.06366) generates goals near the limit of
+what the agent can do. DISCOVER [[7]](https://arxiv.org/abs/2505.19850) and ACDC
+[[8]](https://arxiv.org/abs/2603.02104) automate curriculum design for reaching and manipulation.
+Other approaches track progress along demonstrations or give the learner many different
+starting states across the stages of a task.
+
+We kept the set of contexts fixed and asked *which contexts should share a schedule*.
+In the [trajectory experiments](#scaffolds-without-hand-labels), one successful attempt
+per context gave us the possible starts. The agent learned from its own rewards without
+having to imitate the reference actions.
+
+Two approaches close to ours, ACED and Reverse Forward Curriculum Learning (RFCL)
+[[9]](https://arxiv.org/abs/2405.03379), can advance separately along individual
+demonstrations. SCOUT tracks each setup even when its starts come from something other than
+a demonstration. It can also restore help. To see what that changes, we tested advance-only
+rules from both methods in our own training code.
+
+Two more comparisons use the whole grid of contexts and levels. Prioritized Level Replay
+(PLR) favors cells with larger errors in predicted value. Absolute Learning Progress (ALP)
+favors cells where success rates are changing. Either can revisit any cell. Neither keeps a
+single current level for each context.
+
+---
+
+<h2 id="the-conflict-shows-up-on-unmodified-tasks">Back to the shelf</h2>
+
+We’d deliberately left out the middle cases in Fetch. Would a shared schedule run into
+the same problem on unmodified tasks?
+
+We screened DoorKey layouts grouped by geometry and several pairs of Meta-World tasks in
+short exploratory runs. In some splits the agent learned both groups from the target start
+given enough time. In others the same help worked for both, or the harder group remained
+out of reach even with assistance. Only one pair consistently showed a large difference in
+how much help the agent needed. We don’t know how common such conflicts are.
+
+That pair was **push** and **shelf-place**, the unmodified Meta-World tasks from the
+opening. For each task we used 100 training setups and held out 50 more for evaluation.
+We trained one policy on both tasks with SAC+HER and five levels of assistance. We kept
+SCOUT’s settings fixed and ran each comparison for 6,000 iterations on six seeds.
+
+<div className="callout callout-key">
+<span className="callout-label">What happened as we took away help?</span>
+
+With global annealing, mean shelf success peaked at 4.3% across six runs. The highest
+score in any single run was 24%. After iteration 2,550, shelf success stayed at zero
+in every run. Pushing finished at 84% on average.
+
+With SCOUT, final shelf success ranged from 52% to 68%. SCOUT led global annealing on
+worst-group AUC in all six paired runs ($p{=}0.031$). We saw the same pattern on two
+software stacks.
+
+</div>
+
+The table shows means across the six runs. For *Worst AUC* and *Worst final*, we took the
+lower of the two task scores within each run before averaging. That’s why the last column
+can be lower than either task’s average.
+
+| Condition | Worst AUC | Push final | Shelf final | Worst final |
+|:---|---:|---:|---:|---:|
+| Group frontier (oracle labels) | **0.256** | 0.840 | **0.757** | **0.720** |
+| **SCOUT** | 0.141 | 0.743 | 0.617 | 0.613 |
+| RFCL-style local frontier | 0.164 | 0.743 | 0.373 | 0.367 |
+| ALP cells | 0.140 | 0.823 | 0.477 | 0.477 |
+| Asynchronous global mixture | 0.125 | 0.757 | 0.383 | 0.383 |
+| Random scaffold | 0.117 | 0.803 | 0.477 | 0.477 |
+| PLR cells | 0.118 | 0.683 | 0.197 | 0.197 |
+| ACED-style advance (no retreat) | 0.049 | 0.777 | 0.313 | 0.313 |
+| RFCL advance rule (no retreat) | 0.042 | 0.763 | 0.167 | 0.123 |
+| Fixed mid scaffold | 0.022 | 0.753 | 0.053 | 0.053 |
+| Global annealing | 0.003 | 0.843 | 0.000 | 0.000 |
+| Target start | 0.000 | 0.880 | 0.000 | 0.000 |
+
+The first row gave the best results on the weaker task. We gave our controller the task
+name and pooled the evidence separately for pushing and shelf placement. That gave us one
+**group frontier** per task. Shelf success rose from 61.7% with SCOUT to 75.7% with
+group pacing. Pushing improved too.
+
+The fixed middle level gave 5.3% shelf success. Keeping several levels available helped more.
+For worst-group AUC, the mixture and random sampling came close to SCOUT. Their final results
+varied more across seeds. Mean worst-group final success was $0.38 \pm 0.24$ for the mixture,
+$0.48 \pm 0.19$ for random sampling, and $0.61 \pm 0.06$ for SCOUT (mean ± standard deviation).
+
+<figure id="push-and-shelf">
+  <ScoutComparison />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig_mw_conflict.svg" alt="Worst-group AUC by run, median final success for pushing and shelf placement, and the mean level of help SCOUT provided over training." />
+  <figcaption>With SCOUT, the robot learned both tasks and reached 64% median success on shelf placement.</figcaption>
+</figure>
+
+SCOUT let us see when the two tasks started to need different amounts of help.
+
+<figure>
+  <ScoutAssistance />
+  <figcaption>SCOUT continued to help with shelf placement after nearly phasing out help for pushing.</figcaption>
+</figure>
+
+The arm could still learn to push while receiving help. That left room for a shared
+mixture of starts to work on both tasks. We tried two ways to help the shared schedules
+catch up.
+
+- **More time.** With five levels and 9,000 iterations, global annealing still finished at
+  zero on the shelf task in all three runs. The mixture improved to 85.3% and SCOUT reached
+  68.0%.
+- **Smaller steps.** With nine levels at the same 9,000-iteration budget, all three methods
+  solved both tasks. Shelf success reached 89% for global annealing, 81% for the mixture and
+  84% for SCOUT. We ran this follow-up on just two seeds.
+
+With five levels, the robot benefited from a schedule for each task. With nine, smaller
+steps let one schedule work for both. That left us wondering [when we could trust task
+labels](#how-fine-does-pacing-have-to-be) to tell us which setups to group together.
+
+---
+
+<h2 id="how-fine-does-pacing-have-to-be">When should setups share a schedule?</h2>
+
+A task name can give us a useful shortcut. Suppose the arm attempts the shelf task 15 times,
+each with a different starting position. A controller that pools those attempts already has
+15 observations for the task. A controller that tracks each setup separately has just one
+per setup.
+
+In general, pooling across $|\text{group}|$ evenly sampled contexts lets us collect evidence
+about $|\text{group}|$ times as fast. To test the trade-off, we used the same rule for
+changing levels in both conditions. The group controller sampled contexts uniformly
+within each group. SCOUT kept its own history for each context.
+
+- **Table and in-air goals.** In the six-run replication, SCOUT learned faster. Median
+  worst-group AUC was 0.378 for SCOUT and 0.229 for group pacing. The median paired gain was
+  0.18 [0.04, 0.29]. Both finished with high success in the weaker group (97% and 95%).
+- **Pushing and shelf placement.** Pacing by task led on worst-group AUC in all six runs.
+  The median paired gain over SCOUT was 0.10 [0.03, 0.22]. Mean final success for the weaker
+  task rose from 61% to 72%.
+
+Brackets give 95% bootstrap intervals on the median paired difference. We calculate the
+difference for each seed first, so it can differ from the gap between the two reported
+medians.
+
+<h3 id="when-the-split-hides-inside-a-label">What if one label covers two goal heights?</h3>
+
+We gave every FetchPickAndPlace setup the same label, *in-air*, and placed the goals in two
+height bands. We kept the band labels for evaluation.
+
+The arm learned to reach lower goals first. Those successes dominated the pooled estimate,
+so the controller took help away from both bands before the arm was ready to reach the higher
+goals. SCOUT could keep the extra help for those goals.
+
+We scored the two bands just as we scored the two tasks above. Each row gives the median
+worst-band AUC and mean worst-band final success ± standard deviation across six seeds. The
+last two columns compare paired AUCs.
+
+| Condition | Worst-band AUC | Worst-band final | SCOUT minus baseline (worst-band AUC) | SCOUT wins |
+|:---|---:|:---:|:---|:---:|
+| **SCOUT** | **0.701** | 0.91 ± 0.10 | (ref.) | n/a |
+| PLR cells | 0.615 | 0.92 ± 0.14 | +0.08 [0.05, 0.18] | 6/6 |
+| ACED-style advance | 0.553 | 0.95 ± 0.07 | +0.16 [0.11, 0.27] | 6/6 |
+| ALP cells | 0.551 | 0.85 ± 0.20 | +0.14 [0.06, 0.25] | 6/6 |
+| Global annealing | 0.527 | $\mathbf{0.96 \pm 0.06}$ | +0.20 [0.09, 0.27] | 6/6 |
+| Asynchronous global mixture | 0.451 | 0.83 ± 0.18 | +0.29 [0.17, 0.39] | 6/6 |
+| RFCL advance rule | 0.396 | 0.93 ± 0.08 | +0.30 [0.17, 0.48] | 6/6 |
+| Pooled frontier (oracle) | 0.000 | 0.22 ± 0.35 | +0.69 [0.47, 0.74] | 6/6 |
+
+We resampled the six pairs of runs 10,000 times to estimate the 95% intervals in brackets.
+The word *oracle* refers to the task label we supplied. The controller knew only that
+every goal was in the air.
+
+<div className="callout callout-warn">
+<span className="callout-label">What pooling missed</span>
+
+The pooled controller’s median worst-band AUC was 0.000. In four of six runs, the arm
+finished with zero success on the high goals. The average for the entire in-air task
+could still rise as it learned the low goals.
+
+</div>
+
+SCOUT led all seven alternatives on worst-band AUC in every paired run. It learned to
+reach both heights sooner. By the end of training, the methods that used no group labels
+reached between 83% and 96% success for the weaker band. Global annealing finished highest
+at 96%, compared with 91% for SCOUT.
+
+<figure>
+  <ScoutGranularity />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig_granularity.svg" alt="Pacing granularity across three conflicts: SCOUT leads the constructed conflict, the group frontier leads Meta-World, and only the pooled frontier fails on the within-group band" />
+  <figcaption>On Fetch, grouping all heights together left the robot struggling to reach higher goals.</figcaption>
+</figure>
+
+What if we let a sampler choose freely among cells? PLR and ALP finished at 92%
+and 85% on the weaker band in the height test. On the original table and in-air split, their mean
+worst-group final scores were $0.63 \pm 0.37$ and $0.81 \pm 0.36$. On Meta-World, they
+reached 20% and 48% for the weaker task. The sampler could keep returning to difficult
+setups without consistently giving the robot the help it needed there.
+
+---
+
+<h2 id="scaffolds-without-hand-labels">Choosing starting points from one successful attempt</h2>
+
+So far we’ve used labels to group setups. Labels can also tell us where to start an
+episode. In DoorKey, we can save the simulator state when the agent picks up the key
+and again when it opens the door. Do we have to identify each event by hand?
+
+We took one successful trajectory for each training context and saved simulator states at
+fixed fractions of progress, $\{0, 0.25, 0.5, 0.75, 0.9\}$. In DoorKey we left out the
+last step into the goal and used 1.0 for the final fraction, so the easiest start was one
+step away. We could recover the sequence of picking up the key, opening the door and
+approaching the goal without marking those events.
+
+For PointMaze we used a shortest-path planner, for DoorKey a breadth-first search, and for
+Fetch a scripted pick-and-place controller. We restored each saved state and let the simulator
+settle before using it for training. In Fetch, saving the positions alone leaves out the
+actuator controls that keep the gripper closed. Without them, the object drops within a few
+steps. Once we restored those controls too, every saved state passed validation across the
+three settings. On a physical robot, we’d need a reliable way to recreate the grasp
+before each assisted attempt.
+
+Here we compare **mean AUC** over a common window within each setting. Manual SCOUT uses
+the starting points we chose by hand. Automatic SCOUT uses the saved states. Both use
+the same controller.
+
+| Setting | Target-start AUC | Manual SCOUT | Automatic SCOUT | $R_{\text{retain}}$ | CI |
+|:---|---:|---:|---:|---:|:---:|
+| PointMaze Large | 0.012 | 0.225 | 0.269 | 1.21 | [1.05, 1.44] |
+| MiniGrid DoorKey | 0.259 | 0.451 | 0.541 | 1.47 | unstable |
+| In-air FetchPickAndPlace | 0.002 | 0.801 | 0.845 | 1.06 | [1.05, 1.06] |
+
+To get $R_{\text{retain}}$, we subtract the target-start AUC from each SCOUT score, then
+divide the gain with saved states by the gain with hand-picked starts. A ratio $\geq 1$
+means the saved states recovered at least the full gain. On PointMaze Large, for instance,
+the gains were 0.257 and 0.213, giving a ratio of 1.21. DoorKey’s estimated ratio varied too
+much across bootstrap samples to report a stable confidence interval.
+
+We also repeated the constructed table and in-air comparison with starting points from
+successful trajectories. SCOUT reached 0.73 worst-group AUC, compared with 0.55 for global
+annealing. It led every baseline on all six paired seeds ($p{=}0.031$ per comparison).
+This time the global schedules eventually solved both groups. Changing the starting points
+turned a difference in which goals the robot could reach into a difference in how soon it
+could reach them.
+
+### Scaffolds from the policy’s own rollouts
+
+Can the policy supply its own reference trajectories? To find out, we collected attempts
+from two policies. One had trained entirely from the target start. The other had practiced
+with assistance. Both had to solve each setup from the unassisted start.
+
+We gave each policy five attempts per setup and kept its shortest success. We used the
+first policy’s trajectory whenever we could. If it failed all five times, we used the
+second policy’s solution. Only when both policies failed did we use a scripted reference.
+
+The resulting starts retained the benefit of the hand-built ones in all three settings,
+but the amount of outside help varied.
+
+- **DoorKey.** The policy trained without help supplied 99.5% of the trajectories. Only
+  0.5% of setups needed a fallback. The gain relative to hand-picked starts was
+  $R_{\text{self}}{=}1.76$, compared with $R_{\text{retain}}{=}1.47$ for the scripted
+  reference.
+- **In-air Fetch.** The policy trained without help supplied just 1% of the trajectories.
+  The policy trained with assistance supplied the other 99%. We never needed the script.
+- **PointMaze Large.** The two policies together covered only 35% of setups.
+  **65% still needed the scripted reference.** Most of the starting points in this
+  comparison therefore came from the planner.
+
+We also tried these starts on the table and in-air goals. SCOUT led the fixed level, the
+shared mixture and SCOUT with hand-picked starts in all six paired runs ($p{=}0.031$ per
+comparison). With automatically chosen starts, SCOUT and global annealing had similar
+mean worst-group AUCs (0.64 and 0.60).
+
+<figure>
+  <ScoutSelfConflict />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig_self_conflict.svg" alt="Self-generated scaffolds on the constructed conflict: worst-group AUC by condition" />
+  <figcaption>With SCOUT, practicing from the robot’s own successful attempts improved performance on the harder goals.</figcaption>
+</figure>
+
+On DoorKey we also tried replacing the starting points *during* training. Every 200
+iterations, we collected new successes from $\ell{=}0$ and updated the saved states for
+each setup the policy could solve. By iteration 1,200, the policy had supplied the starts
+for every setup. Median held-out success was 0.97, compared with 0.83 when we kept the
+original starts fixed. The refreshed version matched or exceeded the fixed version on
+five of six seeds.
+
+This gives us a way to reuse what the policy has learned. It still takes a source of
+successful attempts to get started, and a simulator that can restore the saved states.
+
+---
+
+<h2 id="what-actually-carries-the-win">Which parts of SCOUT matter?</h2>
+
+We gave SCOUT three jobs. It tracks a separate level for each setup, chooses which setup
+to practice next and tries a harder start if progress stalls. What would happen if we kept
+just the first?
+
+We kept the rule that lets the agent move in either direction, sampled contexts uniformly
+and disabled the antistall step. We call this the **RFCL-style local frontier**
+[[9]](https://arxiv.org/abs/2405.03379) in the tables. It’s a simplified version of our
+controller. We also tested the published RFCL implementation separately.
+
+On tasks where the agent learned the setups at similar rates, this simpler controller did
+about as well as SCOUT. On the constructed conflict with starts from reference trajectories,
+both outperformed the global and random schedules. Across eight paired runs the simpler rule
+scored 0.77 on worst-group AUC and SCOUT scored 0.75 (sign test $p{=}1.0$).
+
+On the five-level Meta-World test, the simpler controller led on worst-group AUC in three
+of six runs. The bigger difference came at the end of training. Its final success on the
+weaker task ranged from 4% to 74%, averaging $0.37 \pm 0.28$. SCOUT averaged
+$0.61 \pm 0.06$. Keeping the extra steps made the outcome more consistent across these runs.
+
+We also tested the antistall step alone on three development seeds in the constructed test.
+Turning it off gave a median worst-group AUC of 0.15. Trying a harder start after two, four
+or eight eligible checks gave 0.49, 0.20 and 0.39, respectively. We’d already chosen four
+checks for the main experiments. This small test gives us a reason to try harder starts
+occasionally, but little guidance on exactly how often.
+
+### What if the robot can only move to harder starts?
+
+We implemented RFCL’s advance rule and an ACED-style rule in our training code. Both can
+take help away. Neither can give it back. RFCL advances after at least three successes in
+the last five attempts. The ACED-style rule uses SCOUT’s moving average, evidence requirement
+and upper threshold.
+
+On the constructed test, the RFCL advance rule finished at 98% on the weaker group, close
+to SCOUT’s 97%. On the five-level Meta-World test those figures were 12% and 61%. SCOUT led
+the ACED-style rule on worst-group AUC in all six paired runs on each test. Both advance-only
+rules eventually reached high final success on the two height bands, though they got there
+more slowly than SCOUT.
+
+With only five levels, a single change can make the task much harder. Restoring the
+previous start lets the arm keep practicing a skill it still needs, like carrying an
+object after the grasp.
+
+<details className="derivation">
+<summary>How much does the choice of success estimate matter?</summary>
+
+We compared seven rules for changing levels or picking the next context. The alternatives
+included Wilson bounds on discounted success counts, a discounted Beta posterior and an
+ALP-GMM-style sampler that favors learning progress. We also tried a Bayesian rule that
+models changes in success over time, tuning it with noise-aware Bayesian optimization
+across 54 runs.
+
+Several rules gave similar worst-group AUCs. Requiring stronger statistical evidence before
+moving cut the number of direction reversals roughly in half. Including the critic’s
+uncertainty in the decision gave no consistent improvement.
+
+The age of the evidence mattered. When the Beta posterior gave old and recent attempts
+equal weight, worst-group AUC fell to 0.58, below every discounted version we tried. A
+robot that has just learned to grasp an object can have a long history of failed grasps.
+Those failures tell us less and less about what it can do now. Extrapolating beyond the
+current success rate could also make the controller advance too soon. The best setting
+for the Bayesian rule used no extrapolation.
+
+</details>
+
+---
+
+<h2 id="stronger-learners-longer-horizons">Different learners and longer tasks</h2>
+
+A better learner might reach the later stages of a task without any help. A longer task
+might make those same stages harder to reach. We explored both possibilities.
+
+**The full RFCL implementation.** We ran the official RFCL code
+[[9]](https://arxiv.org/abs/2405.03379) on PointMaze Large. We used the same set of setups,
+sparse reward and held-out evaluation for both methods. Each had three runs of one million
+steps. RFCL learned faster, with a held-out AUC of 0.34 versus 0.20 for SCOUT. Median final
+success was closer, at 31% for RFCL and 34% for SCOUT. Training SAC+HER entirely from the
+target start gave 0% in this comparison.
+
+RFCL used 100 demonstrations containing states only, an ensemble of critics and a high
+ratio of gradient updates to new data [[10]](https://proceedings.mlr.press/v202/ball23a.html).
+SCOUT used SAC+HER and automatically chosen starts without training the policy to imitate a
+demonstrator. The learners and random seeds differed, so we can’t isolate how much of the
+early lead came from the curriculum.
+
+**Contrastive RL.** In a separate three-seed experiment, we changed the learner to a
+goal-conditioned agent trained with contrastive RL
+[[11]](https://arxiv.org/abs/2206.07568). We compared each learner with and without SCOUT.
+
+- On **PointMaze Large**, contrastive RL reached 48% final success from the target start.
+  Adding SCOUT reduced that to 41%, with a drop on all three seeds. For SAC+HER in these
+  runs, the corresponding rates were 11% without SCOUT and 31% with it.
+- On **in-air Fetch**, adding SCOUT to contrastive RL raised final success from 20% to
+  24%, with an improvement on all three seeds. SAC+HER with SCOUT reached 100%.
+
+In the maze, changing the learner helped more than changing the starting point. On Fetch,
+both learners benefited from practice with an object in the gripper.
+
+**Longer routes through DoorKey.** Moving from an 8×8 grid to a 16×16 grid made the solution
+about 2.3 times as long. The agent still had to pick up the key, open the door and reach the
+goal. On the smaller grid, global annealing eventually caught up with SCOUT. On the larger
+grid, training from the target start solved the task in zero of three runs and global
+annealing solved it in one. SCOUT solved it in all three runs with either hand-picked or
+automatically chosen starts. Median final success was 68% and 72%, respectively.
+
+<figure>
+  <ScoutDoorKey />
+  <ArticleImage originalOnly src="/blog/assets/scout/fig_dk16_access.svg" alt="DoorKey 16x16 long-horizon access: automatic SCOUT solves all seeds while global annealing mostly fails" />
+  <figcaption>With automatically chosen starts, SCOUT solved the larger DoorKey maze in all three runs.</figcaption>
+</figure>
+
+Would more intermediate starts help with the longer route? With automatically chosen
+starts, going from five levels to nine raised median final success from 72% to 82%
+without reducing AUC. Thirteen levels gave 84% final success, but the agent took longer
+to move through the levels. AUC fell from 0.62 to 0.49.
+
+In DoorKey, an agent that reaches the door from the usual start can find itself in
+exactly the state it practiced from. A shared mixture of starts worked well here.
+In two tests that grouped 16×16 layouts by solution length, SCOUT achieved about twice
+the worst-group AUC of global annealing. The shared mixture matched or exceeded SCOUT.
+
+**Longer routes through PointMaze.** We also extended the route length by a factor of
+1.4 in continuous control. Plain SAC+HER failed to solve the task under every schedule.
+We then added layer normalization to the critic and increased the ratio of updates to
+new data [[10]](https://proceedings.mlr.press/v202/ball23a.html). Held-out success reached
+26% with SCOUT, 4% with global annealing and 1% with target-start training. The choice of
+starting point mattered more once the learner could make use of the extra practice.
+
+---
+
+## Takeaways
+
+Starting with the object in the gripper let the robot practice placing it on the shelf.
+To decide when to take that help away, we needed to know which setups to group together.
+In our six-run comparison, separate schedules for pushing and shelf placement gave
+the best results on the harder task.
+On Fetch, the label *in-air* hid how much longer the robot needed help with higher goals.
+
+<div className="callout callout-recipe">
+<span className="callout-label">How to choose a practice schedule</span>
+
+1. **Check the resets.** Restore a few saved states. Does the gripper still hold the
+   object after several steps?
+2. **Try one shared schedule.** Compare it with unassisted training. If success drops
+   when the start changes, try smaller steps.
+3. **Track each group.** Test on held-out setups without assistance. Compare how quickly
+   each group improves and where it finishes.
+4. **Separate the schedules when progress diverges.** With SCOUT, reduce help as each
+   setup improves and restore it after repeated failures.
+
+</div>
+
+The broader challenge is to let an agent learn how to structure its own curriculum.
+Can it discover from its own attempts which tasks benefit from shared practice, which
+require independent schedules, and when those relationships change as it acquires new skills?
+
+---
+
+## References
+
+<ol className="references">
+  <li>Andrychowicz et al. <a href="https://arxiv.org/abs/1707.01495" target="_blank" rel="noreferrer">"Hindsight Experience Replay."</a> <em>NeurIPS</em>, 2017.</li>
+  <li>Florensa et al. <a href="https://arxiv.org/abs/1707.05300" target="_blank" rel="noreferrer">"Reverse Curriculum Generation for Reinforcement Learning."</a> <em>CoRL</em>, 2017.</li>
+  <li>Florensa et al. <a href="https://arxiv.org/abs/1705.06366" target="_blank" rel="noreferrer">"Automatic Goal Generation for Reinforcement Learning Agents."</a> <em>GoalGAN (ICML)</em>, 2018.</li>
+  <li>Haarnoja et al. <a href="https://arxiv.org/abs/1801.01290" target="_blank" rel="noreferrer">"Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor."</a> <em>ICML</em>, 2018.</li>
+  <li>Chevalier-Boisvert et al. <a href="https://arxiv.org/abs/2306.13831" target="_blank" rel="noreferrer">"Minigrid &amp; Miniworld: Modular &amp; Customizable Reinforcement Learning Environments for Goal-Oriented Tasks."</a> <em>NeurIPS</em>, 2023.</li>
+  <li>Yu et al. <a href="https://arxiv.org/abs/1910.10897" target="_blank" rel="noreferrer">"Meta-World: A Benchmark and Evaluation for Multi-Task and Meta Reinforcement Learning."</a> <em>CoRL</em>, 2020.</li>
+  <li>Diaz-Bone et al. <a href="https://arxiv.org/abs/2505.19850" target="_blank" rel="noreferrer">"DISCOVER: Automated Curricula for Sparse-Reward Reinforcement Learning."</a> 2025.</li>
+  <li>Wang et al. <a href="https://arxiv.org/abs/2603.02104" target="_blank" rel="noreferrer">"ACDC: Adaptive Curriculum Planning with Dynamic Contrastive Control for Goal-Conditioned Reinforcement Learning in Robotic Manipulation."</a> 2026.</li>
+  <li>Tao et al. <a href="https://arxiv.org/abs/2405.03379" target="_blank" rel="noreferrer">"Reverse Forward Curriculum Learning for Extreme Sample and Demonstration Efficiency in Reinforcement Learning."</a> <em>RFCL (ICLR)</em>, 2024.</li>
+  <li>Ball et al. <a href="https://proceedings.mlr.press/v202/ball23a.html" target="_blank" rel="noreferrer">"Efficient Online Reinforcement Learning with Offline Data."</a> <em>RLPD (ICML)</em>, 2023.</li>
+  <li>Eysenbach et al. <a href="https://arxiv.org/abs/2206.07568" target="_blank" rel="noreferrer">"Contrastive Learning as Goal-Conditioned Reinforcement Learning."</a> <em>NeurIPS</em>, 2022.</li>
+</ol>
+
+</div>
+
+</article>

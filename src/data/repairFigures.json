@@ -1,0 +1,336 @@
+{
+  "counts": [
+    [
+      60,
+      93,
+      135,
+      154,
+      172
+    ],
+    [
+      100,
+      154,
+      189,
+      205,
+      215
+    ],
+    [
+      97,
+      155,
+      181,
+      200,
+      217
+    ],
+    [
+      85,
+      143,
+      181,
+      204,
+      217
+    ],
+    [
+      36,
+      42,
+      47,
+      50,
+      54
+    ]
+  ],
+  "budgetCounts": [
+    [
+      60,
+      172,
+      172
+    ],
+    [
+      100,
+      209,
+      215
+    ],
+    [
+      97,
+      204,
+      217
+    ],
+    [
+      85,
+      217,
+      217
+    ],
+    [
+      36,
+      48,
+      54
+    ]
+  ],
+  "staticStart": [
+    [
+      "Static-from-Start",
+      36.9,
+      92.4,
+      2087
+    ],
+    [
+      "Dev Top-1 Template",
+      19.3,
+      90.1,
+      2564
+    ],
+    [
+      "Compiled",
+      19.3,
+      89.6,
+      2578
+    ],
+    [
+      "Resample",
+      19.3,
+      73.1,
+      3623
+    ]
+  ],
+  "earlierCounts": [
+    [
+      "Dev Top-1 Template",
+      236
+    ],
+    [
+      "Compiled",
+      226
+    ],
+    [
+      "Initial-Label Only",
+      225
+    ],
+    [
+      "Different-Label Feedback",
+      224
+    ],
+    [
+      "Permuted Labels",
+      222
+    ],
+    [
+      "Resample",
+      177
+    ],
+    [
+      "Placebo Imperatives",
+      102
+    ],
+    [
+      "All-Template Union",
+      86
+    ],
+    [
+      "Reflection Repair",
+      63
+    ],
+    [
+      "Direct+Compiled",
+      54
+    ]
+  ],
+  "settings": [
+    [
+      "7B lift + object-position shift",
+      [
+        73.2,
+        94.6,
+        98.2,
+        53.6,
+        10.7
+      ]
+    ],
+    [
+      "7B stack + API distractor",
+      [
+        68.3,
+        95.0,
+        90.0,
+        60.0,
+        98.3
+      ]
+    ],
+    [
+      "3B lift",
+      [
+        78.8,
+        100.0,
+        98.1,
+        73.1,
+        84.6
+      ]
+    ],
+    [
+      "3B stack",
+      [
+        48.3,
+        71.7,
+        60.0,
+        70.0,
+        86.7
+      ]
+    ]
+  ],
+  "breadth": [
+    {
+      "title": "Tasks and models",
+      "rows": [
+        [
+          "7B lift + object-position shift",
+          21.4286,
+          10.7143,
+          33.9286,
+          56
+        ],
+        [
+          "7B lift + API distractor",
+          22.9167,
+          6.25,
+          39.5833,
+          48
+        ],
+        [
+          "7B stack + paraphrase",
+          12.2449,
+          4.0816,
+          22.449,
+          49
+        ],
+        [
+          "7B stack + API distractor",
+          26.6667,
+          13.3333,
+          40.0,
+          60
+        ],
+        [
+          "3B lift",
+          21.1538,
+          11.5385,
+          32.6923,
+          52
+        ],
+        [
+          "3B cube-to-zone",
+          9.0909,
+          -2.2727,
+          20.4545,
+          44
+        ],
+        [
+          "3B place-in-bin",
+          8.8889,
+          -4.4444,
+          22.2222,
+          45
+        ],
+        [
+          "Combined (7 settings)",
+          18.0791,
+          13.2768,
+          22.8814,
+          354
+        ]
+      ]
+    },
+    {
+      "title": "Additional task / interface settings",
+      "rows": [
+        [
+          "7B stack + object-position shift",
+          36.6667,
+          23.3333,
+          50.0,
+          60
+        ],
+        [
+          "3B stack",
+          23.3333,
+          6.6667,
+          40.0,
+          60
+        ],
+        [
+          "7B cube-to-zone, low-level interface",
+          30.0,
+          18.3333,
+          41.6667,
+          60
+        ],
+        [
+          "7B place-in-bin, low-level interface",
+          0.0,
+          -10.0,
+          8.3333,
+          60
+        ]
+      ]
+    },
+    {
+      "title": "Pose-query noise (5 mm)",
+      "rows": [
+        [
+          "7B lift",
+          16.6667,
+          5.0,
+          28.3333,
+          60
+        ],
+        [
+          "7B stack",
+          10.0,
+          -5.0,
+          25.0,
+          60
+        ]
+      ]
+    },
+    {
+      "title": "Model and task boundaries / scale",
+      "rows": [
+        [
+          "DeepSeek-6.7B lift",
+          3.3333,
+          -11.6667,
+          18.3333,
+          60
+        ],
+        [
+          "DeepSeek-6.7B stack",
+          15.0,
+          0.0,
+          30.0,
+          60
+        ],
+        [
+          "7B nut insertion",
+          -15.0,
+          -27.5,
+          -2.5,
+          40
+        ],
+        [
+          "32B stack + API distractor",
+          0.0,
+          0.0,
+          0.0,
+          55
+        ]
+      ]
+    },
+    {
+      "title": "Earlier fresh-scene evaluation",
+      "rows": [
+        [
+          "7B fresh scenes (initial failures)",
+          24.9548,
+          20.6148,
+          29.4756,
+          553
+        ]
+      ]
+    }
+  ]
+}

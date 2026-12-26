@@ -1,0 +1,561 @@
+/* ---------- Research page ---------- */
+.research-page {
+  /* Keep the map key in view on shorter laptops without shrinking the labels. */
+  --research-space: min(clamp(1.5rem, 4.5vw, 2.75rem), clamp(1rem, 25svh - 11rem, 2.75rem));
+  padding-top: var(--research-space);
+  width: 100%;
+  /* One width for title, map, filter and list, so the page has a single right
+     edge. Lines stay readable because the list hangs off a year column. */
+  max-width: 58rem;
+  min-width: 0;
+  font-family: var(--sans);
+}
+
+.research-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.research-heading a, .research-lede a { color: var(--slate); font-weight: 600; }
+.research-heading a {
+  font-size: .94rem;
+  line-height: 1.5;
+  padding-block: .5rem;
+  white-space: nowrap;
+}
+.research-lede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .4em;
+  font-size: clamp(.9rem, .78rem + .4vw, 1rem);
+  line-height: 1.5;
+  margin: 0 0 calc(var(--research-space) / 2);
+}
+.research-lede span, .research-lede a {
+  font-size: max(.875rem, .94em);
+}
+.research-lede span { color: var(--text-secondary); }
+.research-guide-hover, .research-guide-click, .research-lede a { display: none; }
+/* The landscape only shows previews at map widths of 828px and up. */
+@media (width < 900px) and (hover: hover) {
+  .research-guide-tap { display: none; }
+  .research-guide-click { display: inline; }
+}
+@media (width >= 900px) and (hover: hover) {
+  .research-guide-tap { display: none; }
+  .research-guide-hover { display: inline; }
+}
+@media (width < 560px) {
+  .research-heading a { display: none; }
+  .research-lede a { display: inline; }
+}
+.papers-heading { margin: 0 0 1.05rem; font: 600 clamp(1.5rem, 3.2vw, 1.72rem)/1.3 var(--display); color: var(--ink); }
+#thesis, #papers { scroll-margin-top: 2rem; }
+
+.research-filter {
+  position: relative;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.research-tabs {
+  display: flex;
+  width: max-content;
+  gap: .4rem;
+}
+
+.papers-heading:has(+ .research-filter[data-compact="true"]) { margin-bottom: .45rem; }
+.research-filter[data-compact="true"] {
+  padding: 0;
+  border-top: 0;
+  overflow: clip;
+}
+
+/* Keep the row measurable while the native picker is in use. */
+.research-filter[data-compact="true"] .research-tabs {
+  position: absolute;
+  visibility: hidden;
+}
+
+.research-topic-picker {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 45px;
+  color: var(--slate);
+  font: 600 .9375rem/1.3 var(--ui);
+}
+.research-topic-picker .research-topic-count { font: 400 .875rem/1.25 var(--sans); }
+.research-topic-picker::after {
+  content: '';
+  width: .4rem;
+  height: .4rem;
+  margin: 0 .5rem .2rem auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.research-topic-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font: 1rem var(--ui);
+  cursor: pointer;
+}
+.research-filter:has(select:focus-visible) {
+  outline: 2px solid var(--slate);
+  outline-offset: 2px;
+}
+
+/* Borderless text tabs. The selected one takes navy text on a faint navy
+   tint: quiet enough to sit above a list of titles, clear enough to find. */
+.research-topic {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 0.4rem;
+  padding: 0.22rem 0.7rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: 600 0.9375rem/1.4 var(--ui);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.research-topic-count {
+  font-size: 0.78125rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.research-topic:hover {
+  color: var(--ink);
+  background: var(--fog-light);
+}
+
+.research-topic:focus-visible {
+  outline: 2px solid var(--slate);
+  outline-offset: 2px;
+}
+
+.research-topic-active,
+.research-topic-active:hover {
+  color: var(--slate-deep);
+  background: color-mix(in srgb, var(--slate) 14%, transparent);
+}
+
+.research-topic-active .research-topic-count {
+  color: inherit;
+  opacity: 0.7;
+}
+
+:root[data-theme='dark'] .research-topic-active,
+:root[data-theme='dark'] .research-topic-active:hover {
+  color: var(--slate);
+}
+
+.research-page .section {
+  margin-top: 2rem;
+}
+
+.research-page .section-heading {
+  border-top: none;
+  padding-top: 0;
+  margin: 0 0 1rem;
+  font-family: var(--display);
+  font-optical-sizing: auto;
+  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+/* Separate Service from the publication list. */
+.research-page .section + .section {
+  border-top: 1px solid var(--border);
+  padding-top: 2.6rem;
+}
+
+/* Year column + entries. The year hangs in a fixed gutter so every title in
+   the list starts on one left edge. */
+.paper-years {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.25rem, 5vw, 2.75rem);
+}
+
+.paper-year-group {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 1.5rem;
+}
+
+.paper-year {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--text-secondary);
+}
+
+.paper-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+@media (max-width: 640px) {
+  .paper-year-group {
+    grid-template-columns: 1fr;
+    row-gap: 0.6rem;
+  }
+}
+
+.service-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+/* Research-page entries and service rows share one ink scheme: titles in ink,
+   everything else in one gray, navy for links. */
+.paper-entry p {
+  margin: 0;
+}
+
+.paper-entry-title {
+  text-wrap: pretty;
+  font-family: var(--display);
+  font-optical-sizing: auto;
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.paper-entry-authors,
+.paper-entry-venue {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  /* --text-secondary, not --text-muted: at this size muted measures ~3.5:1 on
+     paper, under the 4.5:1 small text needs. */
+  color: var(--text-secondary);
+}
+
+.paper-entry-me {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.paper-entry-venue .workshop-venue {
+  font-weight: 400;
+  font-size: inherit;
+}
+
+.paper-entry-venue { text-wrap: pretty; }
+
+.paper-entry-links {
+  display: flex;
+  align-items: center;
+}
+
+/* On narrow screens the links stay in reading order, below the venue. */
+@media (width > 52rem) {
+  .paper-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .paper-entry-authors,
+  .paper-entry-venue { grid-column: 1 / -1; }
+
+  .paper-entry-links {
+    grid-area: 1 / 2;
+    align-self: start;
+    height: 1.6rem;
+    margin-left: 1rem;
+  }
+}
+
+.paper-entry-links a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 2rem;
+  min-height: 1.5rem;
+  color: var(--text-secondary);
+}
+
+.paper-resource-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  background-color: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.paper-entry-links a:is(:hover, :focus-visible) {
+  color: var(--slate);
+  text-decoration: none;
+}
+
+.paper-entry-links a:focus-visible {
+  outline: 2px solid var(--slate);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  .paper-resource-icon { background-color: LinkText; }
+}
+
+@media (max-width: 52rem) {
+  .paper-entry-links { margin-top: .15rem; }
+  .paper-entry-links a { min-height: 2rem; }
+}
+
+@media (max-width: 560px), (any-pointer: coarse) {
+  .paper-entry-links a { min-height: 44px; min-width: 44px; }
+}
+
+.paper-entry-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.paper-entry-title a .title-phrase { text-decoration: inherit; }
+
+.paper-entry-title a:hover {
+  color: var(--slate);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.paper-cite {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.paper-cite-title {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+a.paper-cite-title:hover {
+  color: var(--slate);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.paper-cite-venue {
+  font-style: italic;
+  color: inherit;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 560px) {
+  .research-page .section { margin-top: 1.375rem; }
+  .research-page .section + .section { padding-top: 1.375rem; }
+  .research-page .section-heading { font-size: 1.22rem; margin-bottom: .65rem; }
+  .paper-year { font-size: 1rem; }
+  .paper-year-group { row-gap: .36rem; }
+  .paper-rows { gap: 1rem; }
+  .paper-entry-links { margin-top: -3px; }
+}
+
+/* Research diagram */
+@media (width < 900px) {
+  .atlas[data-initial="wide"] { display: none; }
+}
+@media (width >= 900px) {
+  .atlas[data-initial="narrow"] { display: none; }
+}
+.atlas {
+  --region-tint: 7.5%;
+  margin: 0 auto;
+  width: 100%;
+  position: relative;
+  /* A tall preview can extend over the publication filters after scrolling. */
+  z-index: 1;
+}
+.atlas-lines { width: 100%; height: 100%; display: block; overflow: visible; }
+.atlas-node, .atlas-region { --hue: var(--light, var(--text-secondary)); }
+[data-theme='dark'] :is(.atlas-node, .atlas-region) { --hue: var(--dark, var(--text-secondary)); }
+.atlas-region {
+  fill: var(--hue);
+  fill-opacity: var(--region-tint);
+  stroke: var(--hue);
+  stroke-width: .9;
+  stroke-dasharray: 4 6;
+  stroke-opacity: .32;
+}
+.atlas-line {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-opacity: .3;
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+  transition: stroke-opacity .15s;
+}
+.atlas-line[data-on='true'] { stroke-opacity: .85; stroke-width: 1.35; }
+.atlas-line[data-on='false'] { stroke-opacity: .11; }
+.atlas-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  text-align: center;
+  transition: opacity .15s;
+}
+.atlas-node[data-faint='true'] { opacity: .52; }
+.atlas-upcoming[data-faint='true'] { opacity: .82; }
+.atlas-node[data-current='true'] { z-index: 1; }
+.atlas-node[data-current='true'] > .atlas-label { position: relative; z-index: 1; }
+.atlas-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 99rem;
+  border: 1px solid color-mix(in srgb, var(--hue) 73%, transparent);
+  padding: var(--area-padding);
+  background: var(--bg);
+  font: 400 var(--area-size)/1.13 var(--sans);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.atlas-node[data-anchor] .atlas-label {
+  font: 600 calc(var(--area-size) * 1.2)/1.1 var(--display);
+  letter-spacing: -.026em;
+  color: color-mix(in srgb, var(--hue) 80%, var(--ink));
+  /* Match the region fill so connectors stop just short of the text. */
+  background: color-mix(in srgb, var(--hue) var(--region-tint), var(--bg));
+  padding: .18em .35em;
+  border: 0;
+  border-radius: 50%;
+}
+.atlas-node:is([data-node="rl-core"], [data-node="uq"], [data-node="genmod"]) .atlas-label {
+  font-size: calc(var(--area-size) * 1.125);
+}
+@media (max-width: 899px) {
+  .atlas-node:is([data-node="rl-core"], [data-node="uq"], [data-node="genmod"]) .atlas-label {
+    width: min-content;
+    font-size: calc(var(--area-size) * 1.075);
+    padding: .1em .25em;
+    white-space: normal;
+  }
+}
+.atlas-node[data-node="n-thesis"] .atlas-label > span + span {
+  font-weight: 400;
+  margin-top: .1em;
+}
+.atlas-hub .atlas-label { border-color: var(--text-secondary); font-weight: 600; }
+.atlas-upcoming .atlas-label,
+.atlas-work .atlas-label {
+  font-size: var(--work-size);
+  padding: var(--work-padding);
+  font-weight: 600;
+}
+.atlas-work .atlas-label {
+  background: var(--hue);
+  border-color: var(--hue);
+  color: var(--bg);
+}
+.atlas-upcoming .atlas-label,
+.atlas-key .key-progress::before {
+  border: 1px dashed var(--hue, var(--slate));
+  background: color-mix(in srgb, var(--hue, var(--slate)) 20%, var(--bg));
+  color: color-mix(in srgb, var(--hue, var(--slate)) 40%, var(--ink));
+}
+.atlas-label:hover { text-decoration: none; }
+a.atlas-label:is(:hover, :focus-visible) { outline: 2px solid var(--hue); outline-offset: 3px; }
+.atlas-preview {
+  position: absolute;
+  text-align: left;
+  width: 21.5rem;
+  padding: .94rem 1.06rem .81rem;
+  background: color-mix(in srgb, var(--bg) 65%, var(--card-bg));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgb(30 26 20 / 6%);
+  font: 400 .875rem/1.42 var(--sans);
+  color: var(--text-secondary);
+}
+.atlas-preview-meta {
+  font: 600 .735rem/1.3 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .085em;
+  text-wrap: balance;
+}
+.atlas-preview strong {
+  display: block;
+  margin-top: .44rem;
+  font: 550 1rem/1.27 var(--display);
+  color: var(--ink);
+  letter-spacing: -.01em;
+  text-wrap: balance;
+}
+.atlas-preview p { margin: .5rem 0 0; text-wrap: pretty; }
+.atlas-preview a {
+  display: inline-block;
+  margin-top: .56rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--slate);
+}
+.atlas-upcoming .atlas-preview { width: 14rem; }
+/* Keep the preview open while crossing the gap, including diagonal paths
+   from the label to the link at the bottom of a side preview. */
+.atlas-preview::before { position: absolute; content: ''; }
+.atlas-preview[data-side='above']::before {
+  inset: 100% 0 auto;
+  height: var(--bridge);
+  clip-path: polygon(0 0, 100% 0, var(--anchor) 100%);
+}
+.atlas-preview[data-side='below']::before {
+  inset: auto 0 100%;
+  height: var(--bridge);
+  clip-path: polygon(0 100%, 100% 100%, var(--anchor) 0);
+}
+.atlas-preview[data-side='left']::before {
+  inset: 0 auto 0 100%;
+  width: var(--bridge);
+  clip-path: polygon(0 0, 100% var(--anchor), 0 100%);
+}
+.atlas-preview[data-side='right']::before {
+  inset: 0 100% 0 auto;
+  width: var(--bridge);
+  clip-path: polygon(100% 0, 0 var(--anchor), 100% 100%);
+}
+.atlas-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .5rem clamp(1.25rem, 2.8vw, 1.75rem);
+  margin: clamp(.25rem, 2vw - .9rem, .6rem) auto clamp(1.75rem, 4.56vw, 2.85rem);
+  font-size: clamp(.78rem, 2.1vw, .92rem);
+  color: var(--text-secondary);
+}
+.atlas-key span { display: flex; align-items: center; gap: .47em; }
+.atlas-key span::before { content: ''; width: 1.22em; height: .67em; border-radius: 20px; border: 1px solid var(--slate); }
+.atlas-key .key-link::before { background: var(--slate); }
+
+@media (max-width: 899px), (any-pointer: coarse) {
+  a.atlas-label::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+}
+@media (max-width: 899px) {
+  .atlas-key span { gap: .38em; }
+  .atlas-key span::before { width: 1.12em; height: .63em; }
+}

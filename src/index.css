@@ -1,0 +1,120 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400;1,500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+/* Smooth-scroll when jumping to a Table of Contents anchor. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ready] { scroll-behavior: smooth; }
+}
+
+:root {
+  /* Palette: warm paper, ink, cardinal as the sole sparing accent */
+  --cardinal: #8c1515;
+  --cardinal-hover: #6f1010;
+  /* The one blue in the system. It marks things you can act on (a title or tag
+     under the cursor) and the "Intuition" callout, so cardinal is left to mean
+     "this is the important one" rather than "this is clickable". Desaturated
+     enough to sit on warm paper without going nautical. */
+  --slate: #35618f;
+  /* Slate taken deep, for filled selected states (the active research tab).
+     Same hue as --slate so the one blue reads as one family. */
+  --slate-deep: #24405f;
+  --on-slate-deep: #f7f6f2;
+  --ink: #211f1b;
+  --text: #3b382f;
+  --text-secondary: #56524a;
+  --text-muted: #8c877c;
+  --border: #e7e2d8;
+  --bg: #fcfbf8;
+  --fog-light: #f3f1ea;
+  --card-bg: #ffffff;
+  --card-border: #e7e2d8;
+
+  --post-measure: 704px;
+  --thumb-plate: #ffffff;
+  --sans: 'Source Sans 3', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* Header type, after kasia-kobalczyk.com's. */
+  --ui: 'Nunito Sans', var(--sans);
+  --display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 400;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  color: var(--text);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  overflow-x: clip;
+}
+
+/* Reading pages sit on their own flat background — white in the light theme,
+   the page ink colour in the dark one — so figures have nothing to frame. */
+body:has(.paper-page) {
+  background: var(--page-reading);
+}
+
+/* ---------- Dark theme ----------
+   Only the tokens change; every rule downstream reads from them. The boot
+   script in index.html stamps data-theme on <html> before first paint. */
+:root {
+  --page-reading: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --cardinal: #e2807f;
+  --cardinal-hover: #f0a09f;
+  --slate: #7ea8d8;
+  --slate-deep: #2e4e74;
+  --on-slate-deep: #f2f1ec;
+  --ink: #ecebe7;
+  --text: #d3d1cb;
+  --text-secondary: #a8a49b;
+  --text-muted: #837e74;
+  --border: #2d3139;
+  --bg: #14161a;
+  --fog-light: #1d2026;
+  --card-bg: #191c21;
+  --card-border: #2d3139;
+  --page-reading: #14161a;
+  /* Thumbnails keep a paper plate in both themes: a soft off-white in dark so
+     four bright tiles do not glare on the page. */
+  --thumb-plate: #f2f1ec;
+}
+
+/* The email and GitHub marks are solid black artwork, so they disappear on a
+   dark page; the LinkedIn and Scholar marks carry their own colour and are
+   left alone. */
+:root[data-theme='dark'] .social-links a[href^='mailto'] .soc-ico,
+:root[data-theme='dark'] .social-links a[href*='github.com'] .soc-ico {
+  filter: invert(1);
+}
+
+#root {
+  width: 100%;
+}
+
+button {
+  font-family: inherit;
+}
+
+a {
+  color: var(--cardinal);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--cardinal-hover);
+  text-decoration: underline;
+}

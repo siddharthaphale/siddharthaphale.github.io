@@ -1,0 +1,414 @@
+import { RankInversion, RewardProbability, EntropyDynamics, EntropyLadder, Interventions } from '../components/SftFigures.jsx'
+
+<article className="lilian-post">
+
+<ArticleContents>
+<div className="inner">
+
+- [Choosing a checkpoint](#the-selection-problem)
+- [How the rankings changed](#rank-inversion)
+- [How GRPO learns](#mechanism-the-entropy-collapse-spiral)
+- [Checking entropy](#a-free-pre-rl-diagnostic)
+- [DeepSeek and Qwen](#when-it-is-safe-a-contrastive-regime)
+- [Two training changes](#why-the-obvious-fixes-fail)
+- [Takeaways](#takeaways)
+
+</div>
+</ArticleContents>
+
+<header className="post-header">
+  <h1 className="post-title">{props.title}</h1>
+  <div className="post-links">
+    <div className="post-meta">
+      <span>Siddharth Aphale &amp; Kelly Liu</span>
+      <span>21 min<span className="read-label"> read</span></span>
+    </div>
+    <a className="paper" href="https://arxiv.org/abs/2606.18487" target="_blank" rel="noreferrer">arXiv</a>
+    <a className="code" href="https://github.com/siddharthaphale/entropy-collapse-rlvr" target="_blank" rel="noreferrer">Code</a>
+    <a className="poster" href="/projects/passk-rl-readiness/static/pdfs/poster-entropy-collapse-rlvr.pdf" target="_blank" rel="noreferrer">Poster</a>
+  </div>
+</header>
+
+<div className="post-content">
+
+<h2 id="the-selection-problem">Choosing a checkpoint</h2>
+
+We saved five checkpoints while fine-tuning Qwen2.5-Coder-3B on coding problems. The last checkpoint had the highest estimated chance of solving a problem on the first try (pass@1). Would it also make the best starting point for reinforcement learning?
+
+We started three reinforcement learning runs from each checkpoint. During training, we tracked **pass@10**, the probability of solving a problem at least once in ten attempts.
+
+The last checkpoint ranked fifth for all three random seeds. We reported a peak pass@10 of **48.1%** for that checkpoint, compared with **80.6%** for the earliest one.
+
+Why would a model that solved more problems on its first try struggle to learn from more practice?
+
+During **supervised fine-tuning (SFT)**, we showed the model a problem and a worked solution. We trained it to assign higher probability to each successive token in that solution.
+
+During **reinforcement learning (RL)**, the model wrote its own programs. We used the results of unit tests as rewards. This is an example of reinforcement learning with verifiable rewards (RLVR).
+
+Our training algorithm, group relative policy optimization (GRPO) [[1]](https://arxiv.org/abs/2402.03300), compared the scores of several programs written for the same problem. What could it learn if every program failed?
+
+Earlier work found that prolonged SFT can encourage memorization [[2]](https://arxiv.org/abs/2501.17161) and that pass@1 alone can be a poor guide to performance after RL [[3]](https://arxiv.org/abs/2510.01624). In multi-turn tasks, researchers also saw agents settle on a narrow range of responses as training became unstable [[4]](https://arxiv.org/abs/2504.20073). We wanted to know whether we could spot a similar problem in a coding model **before** we started RL.
+
+### Experimental setup
+
+Within each model family, we kept the training data, hyperparameters, and evaluation fixed. We varied how long we ran SFT. One epoch is one pass through the training data.
+
+- **Models.** We saved Qwen2.5-Coder-3B-Base after 1.0, 1.9, 2.9, 3.8, and 5.8 epochs. Our three-seed GRPO comparison for DeepSeek-Coder-6.7B-Base covered the same points except 2.9 epochs.
+- **Training data.** We used low-rank adaptation (LoRA) to fine-tune both models on 5,000 KodCode-V1 problems. We filtered out problems similar to those in the evaluation and used a separate set of coding problems for RL.
+- **Reinforcement learning.** For each checkpoint, we continued training the same adapter for 400 steps using the DAPO variant of GRPO [[5]](https://arxiv.org/abs/2503.14476). We sampled eight programs per problem ($g=8$). A program earned +2.0 if it passed all tests and 0 otherwise. We used no KL penalty in these runs.
+- **Evaluation.** We used the same 40 HumanEval+ problems and three random seeds (42, 123, 456). We sampled at temperature $T=1.0$ and estimated pass@$\{1,10\}$ with the unbiased estimator from Chen et al. [[6]](https://arxiv.org/abs/2107.03374).
+
+We evaluated each run every 50 steps using 20 programs per problem. Table 1 reports **peak pass@10** across three seeds. The curves in Figure 1 show how the average pass@10 changed at each evaluation.
+
+We also ran a separate evaluation before and after RL using 128 programs per problem. Both evaluations ask how often at least one of ten attempts succeeds. The extra samples give us a more precise estimate. As we’ll see in [Table 5](#when-it-is-safe-a-contrastive-regime), a checkpoint can lead during training and rank lower on this separate evaluation.
+
+---
+
+<h2 id="rank-inversion">How the rankings changed</h2>
+
+Before RL, pass@1 rose from 15.1% at one epoch to 18.7% at 5.8 epochs, with a small dip between 1.9 and 2.9 epochs. Yet each successive checkpoint reached a lower peak pass@10 during RL. The checkpoint that ranked first on one measure came last on the other. We call this a **rank inversion**.
+
+One possible clue was **entropy**, a measure of how uncertain the model is about the next token. We measured it just as the model was about to start writing each answer. A low value means the model strongly favors a few choices.
+
+| SFT epochs | Entropy (nats) | Pre-RL pass@1 | GRPO peak pass@10 |
+|:---|---:|---:|---:|
+| 1.0 | 0.227 | 0.151 | **0.806** |
+| 1.9 | 0.163 | 0.163 | 0.750 |
+| 2.9 | 0.156 | 0.159 | 0.671 |
+| 3.8 | 0.171 | 0.173 | 0.608 |
+| **5.8** | **0.120** | **0.187** | **0.481** |
+
+<p className="table-caption">Table 1. We measured Qwen’s entropy and pass@1 before RL at T = 1.0. We used 128 samples per problem for pass@1 and 20 at each evaluation during GRPO for peak pass@10. The last row shows the checkpoint we would have chosen on pass@1 alone. All columns report results across three seeds. Aphale &amp; Liu, 2026, Table 1.</p>
+
+<figure>
+  <RankInversion />
+  <ArticleImage originalOnly src="/projects/passk-rl-readiness/static/images/fig2_rank_inversion.svg" alt="Pass@10 over 400 GRPO steps. The Qwen trajectories diverge while the DeepSeek runs stay close together." />
+  <figcaption>Qwen’s one-epoch checkpoint kept improving after the 5.8-epoch checkpoint peaked (Aphale &amp; Liu, 2026, Fig. 2).</figcaption>
+</figure>
+
+The peaks in the published table differ slightly from the highest points on the mean curves. For example, the one-epoch Qwen curve reaches about 79.4%, compared with 80.6% in Table 1. Both give the same checkpoint ranking.
+
+To see how the gap grew, follow the runs with seed 42. The one-epoch checkpoint started at 74.8% pass@10 at step 50, reached 82.4% at step 250, and stayed within 5% of that peak through step 400.
+
+The 5.8-epoch checkpoint peaked at 52.7% on the first evaluation. By step 200 its pass@10 had fallen to 17.6%. It recovered to 33.1% by step 400. Across the five checkpoints, the longer we’d spent on SFT, the earlier we saw the peak.
+
+Between steps 50 and 200, the 5.8-epoch model’s pass@1 fell from 8.5% to 2.0%. How often could GRPO learn from a problem if the model had only a 2% chance of solving it on each attempt?
+
+---
+
+<h2 id="mechanism-the-entropy-collapse-spiral">How GRPO learns from eight attempts</h2>
+
+For each coding problem, we asked the model for eight solutions. We ran the same tests on each one. If three passed and five failed, GRPO could reward the successful solutions relative to the others.
+
+If all eight failed, every solution got the same score. The same was true if all eight passed. Either way, the group gave GRPO no information about which solution to favor. Eight programs can look completely different and still earn the same reward.
+
+### How often do the scores differ?
+
+Pick one problem. Let $p$ be the probability that a program sampled at the training temperature passes all the tests. Suppose we sample $g$ programs independently from the same model for that problem.
+
+For the calculation, we divide our rewards by two so that a pass earns 1 and a failure earns 0. This divides the variance by four and leaves the same groups with zero variance. We measure each program’s advantage by subtracting the group’s mean reward from its score.
+
+<details className="derivation">
+<summary>Deriving the expected variance within a group</summary>
+
+For binary rewards $r_i \sim \text{Bernoulli}(p)$, the mean $\bar{r}$ is the fraction of programs that pass. Centering the rewards gives $A_i = r_i - \bar{r}$. The variance of these advantages is the same as the variance of the rewards, $\bar{r}(1-\bar{r})$. To find its expectation, we use the binomial distribution of the number of successes, $S=\sum_i r_i \sim \text{Binomial}(g,p)$.
+
+$$
+\begin{aligned}
+\textcolor{#8c1515}{\sigma_G^2}
+  &= \tfrac{1}{g}\textstyle\sum_i (r_i - \bar{r})^2 \\
+  &= \bar{r}\,(1 - \bar{r}) \\[4pt]
+\mathbb{E}\big[\textcolor{#8c1515}{\sigma_G^2}\big]
+  &= p\,(1 - p)\,\frac{g-1}{g}
+\end{aligned}
+$$
+
+</details>
+
+<div className="callout callout-key">
+<span className="callout-label">Key result</span>
+
+$$
+\mathbb{E}\big[\sigma_G^2\big] = p\,(1 - p)\,\frac{g-1}{g}
+$$
+
+The expected variance is highest when each program has a 50% chance of passing. It falls to zero at $p \in \{0, 1\}$, when the model always fails or always succeeds on this problem.
+
+</div>
+
+Even when $p$ is somewhere in the middle, a particular group can get eight identical scores. All its advantages are then zero, so the group contributes no reward gradient.
+
+The chance that all $g$ programs pass is $p^g$. The chance that all fail is $(1-p)^g$. Adding them gives the probability of a group with no reward difference, $f_g(p) = p^g + (1-p)^g$.
+
+How low does the success rate have to fall before **more than half the groups** give GRPO no comparison to make? We call the lower solution to $f_g(p^*) = 0.5$ the threshold $p^*(g)$. For the group sizes we tested, there’s a second solution at $1-p^*(g)$ for problems the model almost always solves.
+
+<details className="derivation">
+<summary>Approximating the lower threshold</summary>
+
+When $p$ is small, $(1-p)^g \approx e^{-gp}$. Substituting into $f_g(p^*) = 0.5$ and neglecting the all-pass term gives us a useful approximation.
+
+$$
+\begin{aligned}
+(p^*)^g + e^{-gp^*} &\approx 0.5 \\
+e^{-gp^*} &\approx 0.5 \\
+p^*(g) &\approx \frac{\ln 2}{g}
+\end{aligned}
+$$
+
+The all-pass term $(p^*)^g$ is $O(2^{-g})$ for the lower solution.
+
+</details>
+
+<div className="callout callout-key">
+<span className="callout-label">How group size matters</span>
+
+$$
+p^*(g) \approx \frac{\ln 2}{g}
+$$
+
+Doubling the group size roughly halves the lower threshold, since $p^*(g)$ scales as $\Theta(1/g)$. It also doubles the number of programs we need to generate and test for each problem.
+
+</div>
+
+| $g$ | $p^*(g)$ | $\mathbb{E}[\sigma_G^2]$ at $p^*$ | Threshold as a percentage |
+|:---|---:|---:|:---|
+| 4 | 0.159 | 0.100 | 15.9% |
+| 8 | 0.083 | 0.067 | 8.3% |
+| 16 | 0.042 | 0.038 | 4.2% |
+| 32 | 0.021 | 0.020 | 2.1% |
+
+<p className="table-caption">Table 2. We solved the equation for each group size and rounded the results. The variance column uses rewards of 0 and 1. Aphale &amp; Liu, 2026, Appendix A.3.</p>
+
+For eight attempts, the lower threshold is about **8.3%**. What happens if each attempt has just a 2% chance of passing? Try changing the pass rate below.
+
+<figure id="reward-probability">
+  <RewardProbability />
+  <figcaption>At an 8.3% pass rate, about half the groups of eight contain both passing and failing programs.</figcaption>
+</figure>
+
+At 2%, about 85% of groups get identical rewards and the expected variance is just 0.017. That 2% matches the *average* pass@1 we saw at step 200. The calculation applies to *one problem*.
+
+To see why the distinction matters, imagine a model that always solves two problems out of a hundred and always fails the other 98. Its average pass@1 is also 2%, but every group gets identical rewards. To find the actual share of groups that gave GRPO a comparison, we’d need to count them or estimate $p$ separately for each problem.
+
+### Where entropy comes in
+
+The calculation tells us what happens when a correct program becomes hard to sample. Why might that happen to a model that looked so promising before RL?
+
+During SFT, we increase the probability of the tokens in a worked solution. Here’s one way that might make it harder for the model to recover from a mistake.
+
+<aside className="sft-hypothesis" aria-label="A possible explanation for the 5.8-epoch run">
+  <div className="sft-title">Our hypothesis for the 5.8-epoch run</div>
+  <ol>
+    <li>The model strongly favors one continuation.</li>
+    <li>It may repeat the same mistake across attempts.</li>
+    <li>More groups may contain eight failures.</li>
+    <li>GRPO has fewer successes to reinforce.</li>
+  </ol>
+</aside>
+
+Greedy decoding can hide this change. A token can be the most likely choice by a wide margin or by a fraction of a percentage point. Greedy decoding picks it in both cases. Sampling at $T=1.0$, as we did for all the pass@1 scores here, gives other tokens a chance.
+
+We measured the model’s uncertainty about the **first token** of a solution. Before RL, we averaged that entropy across 40 problems. Qwen’s mean fell from 0.227 nats at one epoch to 0.120 at 5.8 epochs. The latter model favored a narrower set of opening tokens. We can’t tell from that measurement alone how often it repeated entire programs.
+
+During GRPO, we checked five problems every ten steps and tracked the *lowest* entropy among them. On average over three seeds, the one-epoch model had 4.3 times the entropy of the 5.8-epoch model at step 10. By step 400, the ratio had grown to 12.3. We saw the gap widen, though we didn’t isolate whether optimizer momentum or weight decay contributed to the decline.
+
+<figure>
+  <EntropyDynamics />
+  <ArticleImage originalOnly src="/projects/passk-rl-readiness/static/images/fig3_entropy_collapse_combined.svg" alt="Minimum token entropy over GRPO steps and change in pass@10 by initial entropy for Qwen and DeepSeek." />
+  <figcaption>Minimum entropy fell fastest for Qwen’s 5.8-epoch checkpoint during training (Aphale &amp; Liu, 2026, Fig. 3).</figcaption>
+</figure>
+
+<div className="callout callout-intuition">
+<span className="callout-label">What extra attempts reveal</span>
+
+Before RL, all five Qwen checkpoints solved about 90% of problems given 64 tries (pass@64 ranged from 89.7% to 93.2%). That left little to distinguish them on this measure.
+
+Even in the 5.8-epoch run at step 200, pass@10 was 17.6% while pass@1 was 2.0%. About 89% of the ten-attempt score came from the extra nine tries. We call that fraction the diversity ratio, $\Delta_k$. It measures the benefit of extra attempts. It can’t tell us how many distinct solutions the model found.
+
+</div>
+
+---
+
+<h2 id="a-free-pre-rl-diagnostic">Can we spot the risk early?</h2>
+
+We tried two checks. The first helps decide which checkpoints deserve a closer look before we spend time on RL. The second asks whether a run is losing entropy unusually quickly. We chose both cutoffs using Qwen runs with a single random seed (42).
+
+**Before RL**, we ran one forward pass on each of the 40 prompts at $T=1.0$. We could read off the distribution of the next token without generating or testing any code. We flagged checkpoints whose mean entropy $H(\pi_\text{SFT})$ fell below $\tau_H = 0.18$ nats.
+
+**During RL**, we compared the minimum entropy across the five problems at steps 10 and 150. We flagged runs where the relative drop $\Delta H(10 \to 150) / H(10)$ exceeded 50%. The 5.8-epoch run lost 64% of its starting entropy over that interval, compared with 24% for the one-epoch run.
+
+| SFT epochs | Mean $H$ before RL (nats) | Drop in minimum $H$<br/>from step 10 to 150 | Peak pass@10 |
+|:---|---:|---:|---:|
+| 1.0 | 0.249 | 24% | 0.806 |
+| 1.9 | 0.163 | 44% | 0.750 |
+| 2.9 | 0.137 | 56% | 0.671 |
+| 3.8 | 0.192 | 28% | 0.608 |
+| 5.8 | 0.120 | 64% | 0.481 |
+
+<p className="table-caption">Table 3. Both entropy columns use seed 42. Table 1 averages the initial entropy over all three seeds, which explains the different readings. The last column repeats the peak pass@10 scores from Table 1. Aphale &amp; Liu, 2026, Table 3.</p>
+
+The first check flagged three checkpoints (1.9, 2.9, and 5.8 epochs). It caught the 5.8-epoch checkpoint, which ranked last by peak pass@10. It also flagged the checkpoint that ranked second and missed the one that ranked fourth.
+
+Why did it miss the 3.8-epoch checkpoint? Its entropy was 0.192 nats for seed 42, above our cutoff. Across the three seeds, its mean was 0.171, below the cutoff. Which side it landed on depended on the run.
+
+<figure>
+  <EntropyLadder />
+  <ArticleImage originalOnly src="/projects/passk-rl-readiness/static/images/fig1_entropy_ladder.svg" alt="Line chart of first-token entropy before RL. Qwen’s mean falls below the 0.18-nat threshold after one epoch. DeepSeek’s stays above it." />
+  <figcaption>At 3.8 epochs, Qwen’s entropy straddled the cutoff across runs (Aphale &amp; Liu, 2026, Fig. 1).</figcaption>
+</figure>
+
+The second check flagged the 2.9- and 5.8-epoch runs. It cleared the 1.9-epoch run but still missed the one at 3.8 epochs. Stopping at step 150 would save 250 of the 400 planned steps (62.5%). Before making that decision, we’d look at how many groups still contain both passing and failing programs.
+
+### What tracked peak pass@10?
+
+We compared all 15 Qwen runs, covering five checkpoints and three seeds. For each measure we subtracted the average for that seed, then asked how closely the resulting rankings matched the rankings by peak pass@10. A positive Spearman correlation means that higher readings tended to go with higher peaks.
+
+| Measure | Spearman $\rho$ vs. peak pass@10 |
+|:---|---:|
+| Pre-RL pass@1 | −0.75 |
+| $\mathbb{E}[\sigma_G^2]$ | −0.75 |
+| Pre-RL entropy $H$ | +0.69 |
+| Pre-RL pass@64 | +0.57 |
+| Step-10 entropy $H(10)$ | +0.82 |
+
+<p className="table-caption">Table 4. We measured the first four quantities before RL. The last required ten steps of GRPO. For 15 observations, the paper uses $|\rho|>0.52$ as the cutoff for $p<0.05$ in a two-sided test. Aphale &amp; Liu, 2026, Appendix A.6.</p>
+
+Before RL, higher pass@1 tended to go with a *lower* peak ($\rho=-0.75$), while higher entropy tended to go with a *higher* peak ($\rho=+0.69$, both $p<0.01$). The strongest association came after ten steps of training ($\rho=+0.82$).
+
+Why did the variance estimate give the same correlation as pass@1? We estimated it by substituting the average success rate into the formula, $\hat{\mathbb{E}}[\sigma_G^2] = \hat{p}(1-\hat{p})(g-1)/g$. For the success rates we saw before RL, that estimate increases with pass@1. It tells us little about how quickly success rates might fall once training begins.
+
+<div className="callout callout-warn">
+<span className="callout-label">Two thresholds with different jobs</span>
+
+The **8.3%** figure follows from drawing eight independent programs for one problem. The **0.18-nat** cutoff came from measurements on one model and one set of prompts. We’d check it again for a different model, tokenizer, or task.
+
+</div>
+
+---
+
+<h2 id="when-it-is-safe-a-contrastive-regime">How DeepSeek differed from Qwen</h2>
+
+We repeated the experiment with DeepSeek-Coder-6.7B-Base. Before RL, **both model families were above the 8.3% threshold on average**. Qwen’s pass@1 was 1.8 to 2.3 times that threshold. DeepSeek’s was 4.2 to 5 times as high.
+
+How much did each checkpoint gain or lose during RL? We used the separate 128-sample evaluation to compare each model with its own starting point.
+
+| SFT epochs | Pass@10 before RL | Pass@10 after RL | Δ pass@10 | Initial pass@1<br/>divided by $p^*(8)$ |
+|:---|---:|---:|---:|---:|
+| *Qwen2.5-Coder-3B* | | | | |
+| 1.0 | 0.663 | 0.597 | −0.067 | 1.8× |
+| 1.9 | 0.660 | 0.643 | −0.017 | 2.0× |
+| 2.9 | 0.655 | 0.594 | −0.061 | 1.9× |
+| 3.8 | 0.675 | 0.566 | −0.110 | 2.1× |
+| 5.8 | 0.700 | 0.553 | −0.148 | 2.3× |
+| *DeepSeek-Coder-6.7B* | | | | |
+| 1.0 | 0.838 | 0.841 | +0.003 | 4.2× |
+| 1.9 | 0.860 | 0.884 | +0.024 | 4.6× |
+| 3.8 | 0.852 | 0.870 | +0.017 | 5.0× |
+| 5.8 | 0.854 | 0.875 | +0.021 | 5.0× |
+
+<p className="table-caption">Table 5. Each score is an average over three seeds using 128 programs per problem. The change column gives pass@10 after RL minus pass@10 before RL, rounded separately. Compare changes within each model family because the models differ in size and in how long their solutions tend to be. Aphale &amp; Liu, 2026, Table 2.</p>
+
+**Qwen lost ground at all five checkpoints.** After RL, the 1.9-epoch checkpoint led at 64.3%. It finished 9.0 percentage points ahead of the 5.8-epoch checkpoint and 4.6 points ahead of the one-epoch checkpoint that had reached the highest peak during training. The initial entropy check would have flagged the winner.
+
+**DeepSeek gained ground at all four checkpoints.** The changes ranged from 0.3 to 2.4 percentage points. The four checkpoints ranked in exactly the same order by pass@10 before and after RL ($\rho=+1.00$ across the four pairs of means). The 1.9-epoch checkpoint led both times. This comparison uses a different metric and set of observations from the Qwen correlations in Table 4.
+
+DeepSeek’s mean entropy before RL ranged from 0.185 to 0.399 nats. All four means cleared the Qwen cutoff. Substituting DeepSeek’s initial pass@1 values into our variance formula gives about 0.20 to 0.21, roughly 12 times the estimate for Qwen’s 5.8-epoch run at step 200. That comparison uses DeepSeek’s starting scores and a later low point for Qwen.
+
+The two models also differ in size and architecture. We can see when Qwen’s scores fell, but these runs alone can’t tell us why DeepSeek avoided the same decline.
+
+---
+
+<h2 id="why-the-obvious-fixes-fail">Could we improve the 5.8-epoch run?</h2>
+
+We tried changing one stage of training at a time. During GRPO, we tested whether keeping the model close to its starting behavior would help. During SFT, we tried to make the model less certain about the next token. We used seed 42 for both experiments.
+
+| SFT epochs | Intervention | Pre-RL pass@1 | Peak pass@10 |
+|:---|:---|---:|---:|
+| 1.0 | none ($\beta=0$) | 0.137 | 0.824 |
+| 5.8 | none ($\beta=0$) | 0.187 | 0.527 |
+| 1.0 | KL penalty ($\beta=0.01$) | 0.137 | 0.684 |
+| 5.8 | KL penalty ($\beta=0.01$) | 0.187 | 0.461 |
+| 5.8 | label smoothing ($\alpha=0.1$) | **0.600** | **0.214** |
+
+<p className="table-caption">Table 6. Each Qwen run lasted 400 GRPO steps. We estimated pass@1 before RL from 128 samples per problem and pass@10 during RL from 20. Compare each change with the row marked “none” at the same SFT duration. Aphale &amp; Liu, 2026, Table 4.</p>
+
+<figure>
+  <Interventions />
+  <ArticleImage originalOnly src="/projects/passk-rl-readiness/static/images/fig_posthoc_interventions.svg" alt="Pass@10 over training for Qwen with a KL penalty or label smoothing compared with the original runs." />
+  <figcaption>With seed 42, both interventions lowered peak pass@10 for Qwen’s 5.8-epoch model (Aphale &amp; Liu, 2026, Fig. 4).</figcaption>
+</figure>
+
+### Keeping the model close to its starting behavior
+
+We added a penalty for the Kullback–Leibler (KL) divergence between the model’s output distribution and that of the checkpoint it started from. With $\beta = 0.01$, the one-epoch model’s peak pass@10 fell from 82.4% to 68.4%. The 5.8-epoch model’s peak fell from 52.7% to 46.1%. The earlier checkpoint kept its lead. We tested just one penalty strength.
+
+### Giving other tokens more weight
+
+During SFT, we usually train the model to predict the next token in the worked solution. With **label smoothing** ($\alpha=0.1$), we spread 10% of the target probability evenly across the vocabulary. We ran SFT this way for 5.8 epochs.
+
+Before RL, that model reached 60.0% pass@1. During GRPO, it peaked at just 21.4% pass@10. These scores describe different stages of training and different attempt budgets. The direct comparison is with the unsmoothed run, which peaked at 52.7% pass@10.
+
+<div className="callout callout-warn">
+<span className="callout-label">What entropy leaves out</span>
+
+A model can become less certain because it has two good ways to write a loop. It can also become less certain because it gives more weight to tokens that would break the syntax. Both changes can raise entropy. Only the first gives the model another plausible way to solve the problem.
+
+</div>
+
+Label smoothing raised the model’s entropy, but it gave every token some weight regardless of whether it was useful. That’s one reason we’d be cautious about making higher entropy a training goal.
+
+---
+
+## Takeaways
+
+Qwen’s 5.8-epoch checkpoint led on pass@1 before RL and finished last on pass@10 after RL.
+Low entropy gave us an early warning, but the same cutoff also flagged the 1.9-epoch
+checkpoint that won the final evaluation.
+
+<div className="callout callout-recipe">
+<span className="callout-label">How to choose a checkpoint for RL</span>
+
+1. **Choose the evaluation first.** Decide whether peak or final performance matters. Compare checkpoints on the same problems with the same number of attempts.
+2. **Keep an earlier checkpoint.** If a later one gains on pass@1 and loses entropy, try a short RL run from each.
+3. **Check what GRPO can learn from.** Track pass@10 alongside the fraction of groups that contain both passing and failing programs.
+
+</div>
+
+How much of a checkpoint’s suitability for reinforcement learning depends on the algorithm
+that follows? Our results with GRPO motivate a broader investigation into how supervised
+fine-tuning, exploration and reward estimation interact across different model families
+and reinforcement learning algorithms.
+
+---
+
+## Citation
+
+If you use these results, please cite the paper.
+
+```bibtex
+@article{aphale2026entropy,
+  title   = {SFT Overtraining Predicts Rank Inversion via Entropy Collapse Under RLVR},
+  author  = {Aphale, Siddharth and Liu, Kelly},
+  journal = {arXiv preprint arXiv:2606.18487},
+  year    = {2026}
+}
+```
+
+The [full paper](https://arxiv.org/abs/2606.18487) gives the derivations and reports additional DeepSeek experiments. The [code](https://github.com/siddharthaphale/entropy-collapse-rlvr) includes the training scripts and entropy probe. The [poster](/projects/passk-rl-readiness/static/pdfs/poster-entropy-collapse-rlvr.pdf) summarizes the experiment.
+
+---
+
+## References
+
+<ol className="references">
+  <li>Shao et al. <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noreferrer">"DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models."</a> 2024.</li>
+  <li>Chu et al. <a href="https://arxiv.org/abs/2501.17161" target="_blank" rel="noreferrer">"SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training."</a> 2025.</li>
+  <li>Kang et al. <a href="https://arxiv.org/abs/2510.01624" target="_blank" rel="noreferrer">"Quagmires in SFT-RL Post-Training: When High SFT Scores Mislead and What to Use Instead."</a> 2025.</li>
+  <li>Wang et al. <a href="https://arxiv.org/abs/2504.20073" target="_blank" rel="noreferrer">"RAGEN: Understanding Self-Evolution in LLM Agents via Multi-Turn Reinforcement Learning."</a> 2025.</li>
+  <li>Yu et al. <a href="https://arxiv.org/abs/2503.14476" target="_blank" rel="noreferrer">"DAPO: An Open-Source LLM Reinforcement Learning System at Scale."</a> 2025.</li>
+  <li>Chen et al. <a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noreferrer">"Evaluating Large Language Models Trained on Code."</a> 2021.</li>
+</ol>
+
+</div>
+
+</article>

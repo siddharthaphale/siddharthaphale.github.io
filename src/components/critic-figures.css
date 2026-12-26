@@ -1,0 +1,94 @@
+.critic-plots, .critic-example {
+  max-width: var(--post-measure);
+  margin-inline: auto;
+  font: 400 .9375rem/1.4 var(--sans);
+  color: var(--text-secondary);
+  container-type: inline-size;
+}
+.critic-example { text-align: left; }
+.critic-junction, .critic-questions, .critic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.critic-junction { align-items: center; }
+.critic-junction > svg, .critic-panel > svg {
+  width: 100%;
+  max-width: 340px;
+  display: block;
+  margin-inline: auto;
+  fill: currentColor;
+  font-size: 14px;
+}
+.critic-junction > svg { font-size: 15px; }
+.lilian-post .critic-junction table.critic-scores {
+  text-align: center;
+  width: 100%;
+  border-block: 1px solid var(--border);
+  font-size: 1rem;
+}
+.critic-scores caption {
+  text-align: left;
+  font-size: .9rem;
+  padding-bottom: .5rem;
+}
+.lilian-post .critic-junction table.critic-scores :is(th, td) {
+  padding: .625rem .5rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+.lilian-post .critic-junction table.critic-scores th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.critic-scores tbody tr:first-child th { color: var(--chart-blue); }
+.critic-scores tbody tr:last-child th { color: var(--chart-rust); }
+.lilian-post .critic-junction table.critic-scores tr > :last-child {
+  color: var(--chart-blue);
+  background: color-mix(in srgb, var(--chart-blue) 12%, transparent);
+  font-weight: 600;
+}
+.lilian-post .critic-junction table.critic-scores tbody tr:last-child td:last-child {
+  background: var(--chart-blue);
+  color: var(--page-reading);
+}
+.critic-questions {
+  border-block: 1px solid var(--border);
+  margin-top: 1.25rem;
+  padding-block: 1rem;
+}
+.lilian-post .post-content .critic-questions p { margin: 0; }
+.lilian-post .post-content .critic-questions strong {
+  display: block;
+  margin-bottom: .2rem;
+  font-weight: 600;
+}
+.critic-panel {
+  font-size: .875rem;
+  break-inside: avoid;
+}
+.critic-panel-title {
+  font-size: 1rem;
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: .4rem;
+}
+.critic-key { width: 100%; }
+.critic-ranks {
+  --rank-low: color-mix(in srgb, var(--chart-gray) 48%, var(--page-reading));
+  --rank-high: color-mix(in srgb, var(--chart-blue) 75%, var(--ink));
+}
+
+@container (max-width: 600px) {
+  .critic-junction, .critic-questions, .critic-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .critic-grid { gap: 1.5rem; }
+  .critic-junction { max-width: 340px; margin-inline: auto; }
+  .critic-key, .critic-choice-key .figure-legend-items {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    text-align: left;
+  }
+}

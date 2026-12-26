@@ -1,0 +1,103 @@
+.lilian-post {
+  --chart-blue: var(--slate);
+  --chart-gray: #778694;
+  --chart-teal: #14796c;
+  --chart-rust: #af4e2a;
+  --chart-purple: #77559a;
+  --chart-gold: #956815;
+  --chart-grid: #e3e5e7;
+}
+:root[data-theme="dark"] .lilian-post {
+  --chart-blue: #90bced;
+  --chart-gray: #a1adba;
+  --chart-teal: #64ccbb;
+  --chart-rust: #ffa274;
+  --chart-purple: #c1a3e6;
+  --chart-gold: #e0b35f;
+  --chart-grid: #353944;
+}
+
+.lilian-post .post-content figure {
+  display: flow-root;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure-legend {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: .875rem auto 0;
+  padding: .45rem .875rem;
+  border: 1px solid var(--chart-grid);
+  border-radius: .375rem;
+  color: var(--text-secondary);
+  font: 400 .875rem/1.4 var(--sans);
+  text-align: center;
+  break-inside: avoid;
+}
+.figure-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem 1rem;
+}
+.figure-legend-items > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+.figure-legend-items svg { flex: none; }
+.figure-legend-note {
+  font-size: .8125rem;
+  text-wrap: balance;
+}
+
+/* The source plot remains available at paper resolution. */
+.lilian-post .chart-source {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  float: right;
+  margin: .875rem 0 .25rem .875rem;
+  border: 0;
+  color: var(--slate);
+  font: 400 .875rem/1.5 var(--sans);
+  background: none;
+  padding: 0;
+  min-height: 1.5rem;
+  cursor: zoom-in;
+}
+@media (min-width: 800px) {
+  .lilian-post .chart-source { margin-right: 1.75rem; }
+}
+.lilian-post .chart-source:hover { text-decoration: underline; text-underline-offset: .15em; }
+.lilian-post .post-content .chart-open {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: zoom-in;
+  color: var(--secondary);
+}
+.lilian-post .post-content .chart-open > svg {
+  position: absolute;
+  top: -19px;
+  right: 0;
+  opacity: .65;
+}
+.lilian-post .post-content .chart-open:hover > svg { opacity: 1; color: var(--accent); }
+:root[data-theme="dark"] .lilian-post .paper-ink {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+@media print {
+  .lilian-post .chart-source, .lilian-post .chart-open > svg { display: none; }
+  .lilian-post .post-content figure { break-inside: avoid; print-color-adjust: exact; }
+}

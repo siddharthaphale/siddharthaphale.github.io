@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="author" content="Siddharth Aphale" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--route-meta-->
+    <meta property="og:site_name" content="Siddharth Aphale" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <noscript>
+      <style>
+        .theme-toggle, .writing-tags, .research-filter, .paper-figure-link, .post-cover span, .chart-source { display: none !important; }
+        .table-region { overflow-x: auto; }
+      </style>
+    </noscript>
+    <script>
+      // Runs before first paint: a stored choice wins, otherwise follow the OS.
+      // Without this the page would paint light and then flip to dark.
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme')
+          var dark = stored
+            ? stored === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+          if (dark) document.documentElement.dataset.theme = 'dark'
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

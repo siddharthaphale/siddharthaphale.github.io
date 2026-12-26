@@ -1,0 +1,683 @@
+@import './article-figures.css';
+
+/* PaperMod theme by Aditya Telange (MIT License), scoped to .lilian-post */
+
+.paper-page {
+  --measure: var(--post-measure);
+  width: 100%;
+  min-width: 0;
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.paper-page .paper-back {
+  margin: 1.25rem 0 1.125rem;
+  padding: 0;
+  font-size: .925rem;
+  font-weight: 500;
+}
+.paper-page .paper-back a { color: var(--text-secondary); }
+.paper-page .paper-back a:hover { color: var(--text); }
+
+.lilian-post {
+  --content-gap: 1rem;
+  --primary: var(--ink);
+  --secondary: var(--text-secondary);
+  --content: var(--text);
+  --code-bg: var(--fog-light);
+  --accent: var(--slate);
+  --radius: 5px;
+  font: 400 1.0625rem/1.65 var(--sans);
+  color: var(--content);
+  overflow-wrap: anywhere;
+}
+
+.lilian-post :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font: 600 1em/1.22 var(--display);
+  letter-spacing: -.018em;
+  text-wrap: balance;
+  color: var(--primary);
+}
+
+.lilian-post .post-title {
+  font: 600 clamp(1.75rem, 4.8vw, 2.25rem)/1.16 var(--display);
+  letter-spacing: -.022em;
+  color: var(--primary);
+  margin: 0;
+}
+
+.lilian-post .post-links {
+  margin-top: .75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.125rem;
+  font-size: .9375rem;
+  line-height: 1.45;
+  padding-bottom: .875rem;
+  border-bottom: 1px solid var(--border);
+}
+.lilian-post .post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .625rem;
+  margin-right: auto;
+}
+.lilian-post .post-meta > span:last-child {
+  color: var(--secondary);
+  font-size: .875rem;
+  white-space: nowrap;
+}
+.lilian-post .post-meta > span:last-child::before {
+  content: '·';
+  padding-right: .625rem;
+}
+.lilian-post .post-links > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  font: 600 .875rem/1.4 var(--sans);
+  color: var(--accent);
+}
+.lilian-post .post-links > a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+/* ── Post content ────────────────────────────────────────── */
+.lilian-post .post-content {
+  color: var(--content);
+  counter-reset: figure-counter clip-counter;
+  min-width: 0;
+}
+
+/* Offset so a heading jumped to from the TOC isn't flush against the top. */
+.lilian-post .post-content :is(h1, h2, h3, h4, figure[id]) {
+  scroll-margin-top: 1.5rem;
+}
+
+.lilian-post .post-content h1 {
+  margin: 3.2rem 0 0.8rem;
+  font-size: 30px;
+}
+
+.lilian-post .post-content h2 {
+  margin: 2.15rem 0 .75rem;
+  font-size: clamp(1.45rem, 3.4vw, 1.625rem);
+}
+
+.lilian-post .post-content h3 {
+  margin: 2.2rem 0 0.5rem;
+  font-size: 19px;
+}
+
+.lilian-post .post-content h4 {
+  margin: 24px 0 16px;
+  font-size: 16px;
+}
+
+.lilian-post .post-content p,
+.lilian-post .post-content figure,
+.lilian-post .post-content ul,
+.lilian-post .post-content ol {
+  margin-block: 0 var(--content-gap);
+  text-wrap: pretty;
+}
+
+.lilian-post .post-content a {
+  color: var(--accent);
+  text-underline-offset: .14em;
+}
+
+.lilian-post .post-content a:hover {
+  color: var(--secondary);
+}
+
+.lilian-post .post-content ul,
+.lilian-post .post-content ol {
+  padding-inline-start: 20px;
+}
+
+.lilian-post .post-content li {
+  margin-top: 5px;
+}
+
+.lilian-post .post-content li p {
+  margin-bottom: 0;
+}
+
+.lilian-post .post-content strong {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.lilian-post .post-content em {
+  font-style: italic;
+}
+
+/* Blockquote */
+.lilian-post .post-content blockquote {
+  margin: 20px 0;
+  padding: 0 14px;
+  border-inline-start: 3px solid var(--primary);
+}
+
+/* HR */
+.lilian-post .post-content hr {
+  margin: 2.25rem 0 0;
+  height: 1px;
+  background: var(--border);
+  border: 0;
+}
+
+/* Code */
+.lilian-post .post-content code {
+  margin: 0;
+  padding: 2px 4px;
+  font-size: .78em;
+  line-height: 1.5;
+  background: var(--code-bg);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.lilian-post .post-content pre {
+  margin: 10px auto;
+  background: rgb(28, 29, 33);
+  border-radius: var(--radius);
+  overflow-x: auto;
+  padding: 10px;
+}
+
+.lilian-post .post-content pre code {
+  background: none;
+  color: #d5d5d6;
+  padding: 0;
+  font-size: 14px;
+  display: block;
+}
+
+/* Tables — clean "booktabs" paper table: rules only at top, under the header,
+   and bottom; no interior per-row lines (rows read by whitespace alone). */
+.lilian-post .post-content table {
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  border-top: 2px solid var(--secondary);
+  border-bottom: 2px solid var(--secondary);
+}
+
+.lilian-post .post-content table th,
+.lilian-post .post-content table td {
+  padding: 8px 10px;
+  line-height: 1.3;
+  vertical-align: baseline;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+}
+
+.lilian-post .post-content table thead th {
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  border-bottom: 1.5px solid var(--secondary);
+}
+
+/* Group sub-header rows (e.g. model names): row's first cell is italic, the rest
+   empty. Render as a small uppercase divider with breathing room above. */
+.lilian-post .post-content table tbody tr:has(td:first-child em) td {
+  padding-top: 15px;
+  border: none;
+}
+.lilian-post .post-content table tbody tr:has(td:first-child em) em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+/* Long group labels must not inflate the first column: zero the cell's
+   width contribution and let the label paint across the empty row. */
+.lilian-post .post-content table tbody tr:has(td:first-child em) td:first-child {
+  width: 0;
+  max-width: 0;
+  overflow: visible;
+}
+
+/* Highlight the emphasised (bolded) row with a faint cardinal tint, mixed
+   against the page so it works on paper and on ink. */
+.lilian-post .post-content table tbody tr:has(strong) td {
+  background: color-mix(in srgb, var(--cardinal) var(--row-tint, 7%), transparent);
+}
+
+/* Figures — CSS counter auto-numbers them */
+.lilian-post .post-content figure {
+  counter-increment: figure-counter;
+  text-align: center;
+  /* Figures get more air than a paragraph: they are their own unit. */
+  margin: 2rem 0;
+}
+
+.lilian-post .post-content figure img {
+  max-width: 100%;
+  display: block;
+  margin: 0 auto;
+  border-radius: 4px;
+}
+
+.lilian-post .post-content figcaption {
+  display: block;
+  text-align: left;
+  text-wrap: pretty;
+  width: 100%;
+  margin: .875rem 0 0;
+  line-height: 1.45;
+  color: var(--secondary);
+  font-size: .9375rem;
+}
+
+.lilian-post .post-content figcaption::before {
+  content: "Figure " counter(figure-counter) ". ";
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Standalone images */
+.lilian-post .post-content img {
+  border-radius: 4px;
+  margin: 1rem 0;
+  max-width: 100%;
+}
+
+/* Video figures — numbered "Clip N" on a counter separate from figures */
+.lilian-post .post-content figure.video-figure {
+  counter-increment: clip-counter;
+}
+
+.lilian-post .post-content figure.video-figure video {
+  display: block;
+  width: 100%;
+  margin: 0 auto;
+  border-radius: 4px;
+  background: #000;
+}
+
+.lilian-post .post-content figure.video-figure figcaption::before {
+  content: "Clip " counter(clip-counter) ": ";
+}
+
+/* Two videos sharing one figure/caption */
+.lilian-post .post-content .video-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .lilian-post .post-content .video-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lilian-post .toc summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: .625rem;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: .925rem;
+  font-weight: 500;
+  color: var(--secondary);
+}
+.lilian-post .toc summary:hover { color: var(--accent); }
+.lilian-post .toc summary::-webkit-details-marker { display: none; }
+.lilian-post .toc summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 .15rem .15rem 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.lilian-post .toc details[open] summary::after { transform: rotate(225deg); }
+.lilian-post .toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 .7rem;
+}
+.lilian-post .toc a {
+  display: block;
+  color: var(--secondary);
+  line-height: 1.32;
+  padding: .5rem 0;
+}
+.lilian-post .toc a:hover { color: var(--accent); text-decoration: none; }
+.lilian-post .toc a[aria-current] { color: var(--accent); font-weight: 600; }
+
+/* The compact menu hangs from Contents without shifting the article. */
+@media (width < 80em) {
+  .paper-page {
+    position: relative;
+    --nav-gap: clamp(.25rem, 1vw, .6rem);
+  }
+  .paper-page:has(.toc) .paper-back {
+    position: absolute;
+    top: var(--nav-gap);
+    margin: 0;
+  }
+  .paper-page .paper-back a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .lilian-post .toc { padding-block: var(--nav-gap); font-size: .9rem; }
+  .lilian-post .toc details {
+    position: relative;
+    width: fit-content;
+    margin-inline-start: auto;
+  }
+  .lilian-post .toc details[open] summary { color: var(--accent); }
+  .lilian-post .toc .inner {
+    position: absolute;
+    z-index: 3;
+    top: 100%;
+    right: 0;
+    width: min(14rem, 100vw - 2.25rem);
+    max-height: max(7rem, 100dvh - 9rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: .3rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    box-shadow: 0 5px 20px rgb(12 16 24 / .1);
+  }
+  .lilian-post .toc ul { padding: 0; }
+  .lilian-post .toc a {
+    display: flex;
+    align-items: center;
+    min-height: 1.9375rem;
+    padding: .3rem .65rem;
+    color: var(--content);
+    border-radius: .275rem;
+  }
+  .lilian-post .toc a:hover { background: var(--fog-light); }
+  .lilian-post .toc a[aria-current] {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  .lilian-post .toc :is(a, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: .275rem;
+  }
+  @media (pointer: coarse) {
+    .lilian-post .toc a { min-height: 2.25rem; }
+  }
+}
+
+/* The first track is always exactly the centered reading column. The
+   second uses the right margin only when there's room for the whole list. */
+@media (min-width: 80em) {
+  .lilian-post {
+    display: grid;
+    grid-template-columns: 100% min(14rem, 50vw - var(--measure) / 2 - 5.5rem);
+    column-gap: 3.5rem;
+    align-items: start;
+  }
+  .lilian-post > :is(.post-content, .post-header) { grid-column: 1; }
+  .lilian-post .toc {
+    grid-area: 2 / 2;
+    position: sticky;
+    top: 2.25rem;
+    font-size: .875rem;
+  }
+  .lilian-post .toc summary {
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .lilian-post .toc summary::after { width: 5px; height: 5px; }
+  .lilian-post .toc .inner {
+    max-height: calc(100dvh - 7rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .lilian-post .toc ul { padding: 0; }
+  .lilian-post .toc a {
+    border-left: 1px solid var(--border);
+    padding: .35rem .25rem .35rem .85rem;
+    text-wrap: pretty;
+  }
+  .lilian-post .toc a[aria-current] {
+    border-color: var(--accent);
+    box-shadow: inset 1px 0 var(--accent);
+  }
+}
+
+@media (max-width: 680px) {
+  .lilian-post { font-size: 1.03rem; line-height: 1.6; }
+}
+
+@media (max-width: 46em) {
+  .lilian-post .post-meta { flex-basis: 100%; }
+  .lilian-post .post-links { padding-bottom: .3rem; }
+  .lilian-post .post-links > a { min-height: 44px; }
+}
+@media (max-width: 23em) {
+  .lilian-post .post-meta { column-gap: .4rem; font-size: .875rem; }
+  .lilian-post .post-meta > span:last-child::before { padding-right: .4rem; }
+  .lilian-post .post-meta .read-label { display: none; }
+}
+
+.lilian-post .article-table { margin: 1.5rem auto 2rem; }
+.lilian-post .table-region {
+  overflow-x: auto;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+.lilian-post .scroll-note {
+  display: block;
+  color: var(--secondary);
+  font-size: .8rem;
+  margin-bottom: .25rem;
+}
+.lilian-post .post-content .table-region[tabindex] :is(td, th):first-child {
+  position: sticky;
+  left: 0;
+  background-color: var(--page-reading);
+  box-shadow: 1px 0 var(--border);
+}
+.lilian-post .post-content .table-region[tabindex] tr:has(strong) td:first-child {
+  background: color-mix(in srgb, var(--cardinal) var(--row-tint, 7%), var(--page-reading));
+}
+
+@media (min-width: 800px) {
+  .lilian-post .post-content > :is(figure, .article-table) { margin-inline: -1.75rem; }
+  .lilian-post .post-content > figure figcaption { max-width: var(--measure); margin-inline: auto; }
+}
+/* References list */
+.lilian-post .post-content ol.references {
+  list-style: decimal;
+  padding-inline-start: 20px;
+}
+
+.lilian-post .post-content ol.references li {
+  margin-bottom: 8px;
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+/* KaTeX stays at body size */
+.lilian-post .katex {
+  font-size: 1em;
+}
+
+/* Display math: centered block */
+.lilian-post .katex-display {
+  display: block;
+  font-size: clamp(.9em, 4.6vw, 1em);
+  max-width: 100%;
+  padding-block: 3px;
+  margin: 1.25em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* ── Callout boxes (intuition / key result / watch out) ─────── */
+.lilian-post .post-content .callout {
+  /* Each variant sets --callout-accent; the border, the label and the tint are
+     all derived from it, so a theme only has to restate the accent and the tint
+     strength instead of four hardcoded background colours. */
+  --callout-accent: var(--accent);
+  --callout-tint: 6%;
+  margin: 22px 0;
+  padding: 14px 18px 14px 16px;
+  border-inline-start: 3px solid var(--callout-accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--callout-accent) var(--callout-tint), transparent);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
+.lilian-post .post-content .callout > :first-child {
+  margin-top: 0;
+}
+
+.lilian-post .post-content .callout > :last-child {
+  margin-bottom: 0;
+}
+
+.lilian-post .post-content .callout .callout-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--callout-accent);
+}
+
+/* Key result — cardinal accent, for the load-bearing claim of a post or of a
+   section: the thesis stated up front, and the numbers that settle it. */
+.lilian-post .post-content .callout-key {
+  --callout-accent: #8c1515;
+}
+
+/* Intuition — slate, softer. Reads the shared token so this and the index's
+   hover states cannot drift into two different blues. */
+.lilian-post .post-content .callout-intuition {
+  --callout-accent: var(--slate);
+}
+
+/* Watch out — amber, for pitfalls */
+.lilian-post .post-content .callout-warn {
+  --callout-accent: #a6790a;
+}
+
+/* Recipe / defaults — monospace-flavored take-home box */
+.lilian-post .post-content .callout-recipe {
+  --callout-accent: #2f6f4f;
+}
+
+/* ── Collapsible derivations ───────────────────────────────── */
+.lilian-post .post-content details.derivation {
+  margin: 20px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  padding: 0 16px;
+}
+
+.lilian-post .post-content details.derivation[open] {
+  padding-bottom: 8px;
+}
+
+.lilian-post .post-content details.derivation summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+}
+
+.lilian-post .post-content details.derivation summary::-webkit-details-marker {
+  display: none;
+}
+
+.lilian-post .post-content details.derivation summary::before {
+  content: "▸ ";
+  color: var(--secondary);
+}
+
+.lilian-post .post-content details.derivation[open] summary::before {
+  content: "▾ ";
+}
+
+/* Table captions — small, muted, left-aligned under the table */
+.lilian-post .post-content p.table-caption {
+  margin: -18px auto 32px;
+  width: 90%;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+
+/* ── Notation table — tighter, left-aligned reference ──────── */
+.lilian-post .post-content table.notation {
+  font-size: 14.5px;
+  margin-bottom: 28px;
+}
+.lilian-post .post-content table.notation td:first-child {
+  white-space: nowrap;
+  font-variant-numeric: normal;
+}
+
+.lilian-post .katex-display > .katex {
+  width: max-content;
+  margin-inline: auto;
+}
+/* Static markup keeps KaTeX's hex value. Client-side navigation serializes it as RGB. */
+:root[data-theme="dark"] .lilian-post .katex :is([style*="#8c1515"], [style*="rgb(140, 21, 21)"]) {
+  color: var(--cardinal) !important;
+}
+
+/* Callout accents and the highlighted table row: the light-theme hues are too
+   dark to read as text on ink, and a 6% tint disappears against it. Restate the
+   accent lighter and the tint stronger; the shared rules derive the rest. */
+:root[data-theme='dark'] .lilian-post .post-content .callout {
+  --callout-tint: 15%;
+}
+
+:root[data-theme='dark'] .lilian-post .post-content .callout-key {
+  --callout-accent: #e2807f;
+}
+
+:root[data-theme='dark'] .lilian-post .post-content .callout-warn {
+  --callout-accent: #d9b25f;
+}
+
+:root[data-theme='dark'] .lilian-post .post-content .callout-recipe {
+  --callout-accent: #7fbf9b;
+}
+
+:root[data-theme='dark'] .lilian-post .post-content {
+  --row-tint: 14%;
+}

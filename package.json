@@ -1,0 +1,28 @@
+{
+  "name": "siddharthaphale.github.io",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build.mjs",
+    "cards": "node scripts/social-cards.mjs",
+    "test": "python3 scripts/check_posts.py && node scripts/check-site.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@mdx-js/rollup": "^3.1.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "playwright-core": "^1.66.1",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "vite": "^5.4.21"
+  },
+  "dependencies": {
+    "katex": "^0.16.47",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.3"
+  }
+}

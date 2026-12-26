@@ -1,0 +1,135 @@
+.sft-pair,
+.sft-probability,
+.sft-ladder {
+  text-align: left;
+  font: 400 .9375rem/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  break-inside: avoid;
+}
+
+.sft-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 2rem;
+}
+
+.sft-pair > .sft-legend {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.sft-title {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin-bottom: .35rem;
+}
+
+.sft-unit {
+  font-size: .875rem;
+  margin-block: .375rem;
+}
+
+.sft-legend-label { font-weight: 600; }
+
+.sft-plot { display: block; }
+.sft-plot text { font-size: 14px; fill: currentColor; }
+
+.sft-ladder {
+  max-width: 32rem;
+  margin-inline: auto;
+}
+
+.sft-probability {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.sft-probability label {
+  display: flex;
+  justify-content: space-between;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sft-probability label span, .sft-probability b {
+  color: var(--slate);
+  font-weight: 600;
+}
+
+.sft-probability input {
+  display: block;
+  accent-color: var(--slate);
+  cursor: pointer;
+  margin: 0;
+  height: 44px;
+  width: 100%;
+}
+
+@media print {
+  .sft-probability input { display: none; }
+}
+
+.sft-hypothesis {
+  margin: 1.5rem 0;
+  break-inside: avoid;
+}
+
+.lilian-post .post-content .sft-hypothesis ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: sft-step;
+}
+
+.lilian-post .sft-hypothesis li {
+  position: relative;
+  counter-increment: sft-step;
+  margin: 0;
+  padding: 2rem .875rem 0 0;
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+
+.sft-hypothesis li::before {
+  content: counter(sft-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 600;
+  color: var(--chart-blue);
+  border: 1px solid var(--chart-blue);
+  border-radius: 50%;
+  width: 1.375rem;
+  line-height: 1.375rem;
+  text-align: center;
+}
+
+.sft-hypothesis li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: .75rem .375rem auto 1.875rem;
+  border-top: 1px dashed var(--text-muted);
+}
+
+@media (max-width: 42rem) {
+  .lilian-post .post-content .sft-hypothesis ol { grid-template-columns: 1fr; }
+  .lilian-post .sft-hypothesis li { padding: 0 0 1rem 2rem; }
+  .lilian-post .sft-hypothesis li:last-child { padding-bottom: 0; }
+  .sft-hypothesis li:not(:last-child)::after {
+    inset: 1.625rem auto .125rem .75rem;
+    border-top: 0;
+    border-left: 1px dashed var(--text-muted);
+  }
+}
+
+@media (max-width: 34rem) {
+  .sft-legend-label { flex-basis: 100%; justify-content: center; }
+  .sft-legend .figure-legend-items { column-gap: .75rem; }
+}

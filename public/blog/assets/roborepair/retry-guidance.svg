@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"
+     role="img" aria-labelledby="title description" font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
+     text-anchor="middle" font-weight="500" letter-spacing="-1" fill="#1a344a" stroke-linejoin="round">
+  <title id="title">Recovery@5 on cube lifting and stacking</title>
+  <desc id="description">Of 252 initial failures, the agent recovered within five retries in 68.3% of cases with no feedback, 86.1% with a fixed task reminder and 85.3% with feedback compiled from the observed error.</desc>
+  <style>
+    .rate { text-anchor: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .compact { display: none; }
+    @media (max-width: 130px) {
+      .detail { display: none; }
+      .compact { display: inline; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="shell" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#b7c5cd"/><stop offset="0.2" stop-color="#dee6eb"/><stop offset="0.4" stop-color="#f8fafb"/><stop offset="0.6" stop-color="#f2f5f7"/><stop offset="0.8" stop-color="#ccd8df"/><stop offset="1" stop-color="#abbcc8"/></linearGradient>
+    <linearGradient id="ring" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#1a2937"/><stop offset="0.25" stop-color="#304454"/><stop offset="0.5" stop-color="#263948"/><stop offset="0.75" stop-color="#1a2b39"/><stop offset="1" stop-color="#142433"/></linearGradient>
+    <linearGradient id="joint" x1="0" x2="0.9" y1="0" y2="1"><stop offset="0" stop-color="#435766"/><stop offset="0.5" stop-color="#2c4051"/><stop offset="1" stop-color="#192d3e"/></linearGradient>
+    <linearGradient id="footing" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3d5060"/><stop offset="1" stop-color="#1f3242"/></linearGradient>
+    <linearGradient id="grip" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#223644"/><stop offset="0.5" stop-color="#3d5363"/><stop offset="1" stop-color="#1b2d3d"/></linearGradient>
+    <g id="grasp" stroke-linecap="round">
+    <path d="M-64,77L64,77L84,113L-84,113Z" stroke="#bdccd6" stroke-width="1.3" fill="#eef3f6" />
+    <rect x="-84" y="113" width="168" height="3" rx="0" fill="#b6c7d2" stroke="none" stroke-width="0" />
+    <ellipse cx="5" cy="100" rx="53" ry="7" fill="#32485a" opacity=".17"/>
+    <g transform="translate(0 102) scale(.89)"><g transform="translate(-39.5 0) "><path d="M0,0L60,0L60,-58L0,-58Z" stroke="#c07122" stroke-width="1.7" fill="#e99936" />
+    <path d="M60,0L79,-13L79,-71L60,-58Z" stroke="#a75a16" stroke-width="1.5" fill="#b3611d" />
+    <path d="M0,-58L60,-58L79,-71L19,-71Z" stroke="#cf802f" stroke-width="1.6" fill="#ffcd7b" />
+    <path d="M1 -56.5 H58.5 V-1" stroke="#ffe1a2" stroke-width="1.7" fill="none" opacity=".9"/>
+    </g>
+    </g>
+    <g transform="translate(0 -69) "><ellipse cx="0" cy="-52" rx="37" ry="6" fill="url(#joint)" />
+    <rect x="-37" y="-52" width="74" height="12" rx="1" fill="url(#ring)" stroke="#273949" stroke-width="1" />
+    <ellipse cx="0" cy="-52" rx="37" ry="5" fill="url(#footing)" />
+    <ellipse cx="0" cy="-52" rx="28" ry="3" fill="#172936" />
+    <path d="M-37 -43L-31 -18Q0 -10 31 -18L37 -43Q0 -35 -37 -43Z" stroke="#8498a8" stroke-width="1.4" fill="url(#shell)" />
+    <path d="M-36 -39Q0 -31 36 -39" stroke="#eef2f5" stroke-width="1.3" fill="none" />
+    <ellipse cx="0" cy="-19" rx="31" ry="5" fill="url(#ring)" />
+    <rect x="-31" y="-21" width="62" height="6" rx="0" fill="url(#ring)" stroke="none" stroke-width="0" />
+    <ellipse cx="0" cy="-15" rx="31" ry="5" fill="url(#joint)" />
+    <rect x="-22" y="-12" width="44" height="15" rx="2" fill="url(#shell)" stroke="#8498a8" stroke-width="1.2" />
+    <ellipse cx="0" cy="-1" rx="29" ry="5" fill="url(#joint)" />
+    <rect x="-61" y="0" width="122" height="24" rx="5" fill="url(#ring)" stroke="#273949" stroke-width="1.5" />
+    <rect x="-51" y="7" width="102" height="10" rx="1.5" fill="#122434" stroke="none" stroke-width="0" />
+    <rect x="-8" y="10" width="16" height="4" rx="1" fill="#96afb8" stroke="none" stroke-width="0" />
+    <g transform="translate(-11 20) scale(-1 1)"><path d="M-9 0 H11 V16 L7 24 V56 H-6 V23 L-9 17 Z" stroke="#273949" stroke-width="1.6" fill="url(#grip)" />
+    <rect x="-9" y="30" width="7" height="26" rx="1" fill="#102637" stroke="none" stroke-width="0" />
+    <circle cx="1" cy="9" r="3.2" fill="#8ca0b2" stroke="none" stroke-width="0"/>
+    </g>
+    <g transform="translate(11 20) scale(1 1)"><path d="M-9 0 H11 V16 L7 24 V56 H-6 V23 L-9 17 Z" stroke="#273949" stroke-width="1.6" fill="url(#grip)" />
+    <rect x="-9" y="30" width="7" height="26" rx="1" fill="#102637" stroke="none" stroke-width="0" />
+    <circle cx="1" cy="9" r="3.2" fill="#8ca0b2" stroke="none" stroke-width="0"/>
+    </g>
+    </g>
+    </g>
+  </defs>
+  <rect width="1200" height="800" fill="white"/>
+  <!-- Same 252 initial failures. Counts at retry five are 172, 217 and 215. -->
+  <g class="detail" font-size="54">
+    <text x="600" y="90" font-size="78">Recovery@5</text>
+    <use href="#grasp" transform="translate(181 386) scale(1.92)"/>
+    <text x="186" y="702" font-size="45">252 initial failures</text>
+    <g fill="#5b7081">
+      <path d="M344 465 C411 465 377 253 452 253 H883" stroke="#5b7081" stroke-width="10" fill="none"/>
+      <path d="M912 253 l-34 19 v-38 Z"/>
+      <text x="674" y="214">No feedback</text>
+      <text class="rate" x="1174" y="276" font-size="72">68.3%</text>
+    </g>
+    <g fill="#08776f">
+      <path d="M344 465 H883" stroke="#08776f" stroke-width="10"/>
+      <path d="M912 465 l-34 19 v-38 Z"/>
+      <text x="674" y="426">Fixed task reminder</text>
+      <text class="rate" x="1174" y="488" font-size="72">86.1%</text>
+    </g>
+    <g fill="#2d6696">
+      <path d="M344 465 C411 465 377 677 452 677 H883" stroke="#2d6696" stroke-width="10" fill="none"/>
+      <path d="M912 677 l-34 19 v-38 Z"/>
+      <text x="674" y="638">Compiled feedback</text>
+      <text class="rate" x="1174" y="700" font-size="72">85.3%</text>
+    </g>
+    <circle cx="344" cy="465" r="14"/>
+  </g>
+  <!-- The narrow list thumbnail rounds rates. Enlarging it shows the detailed labels above. -->
+  <g class="compact" font-size="84">
+    <text x="600" y="102" font-size="102">Recovery@5</text>
+    <use href="#grasp" transform="translate(171 451) scale(1.88)"/>
+    <g fill="#5b7081">
+      <path d="M320 508 C377 508 352 292 409 292 H833" stroke="#5b7081" stroke-width="14" fill="none"/>
+      <path d="M868 292 l-43 25 v-50 Z"/>
+      <text x="632" y="243" font-size="77">No feedback</text>
+      <text class="rate" x="1176" y="326" font-size="115">68%</text>
+    </g>
+    <g fill="#08776f">
+      <path d="M320 508 H833" stroke="#08776f" stroke-width="14"/>
+      <path d="M868 508 l-43 25 v-50 Z"/>
+      <text x="632" y="459">Fixed</text>
+      <text class="rate" x="1176" y="542" font-size="115">86%</text>
+    </g>
+    <g fill="#2d6696">
+      <path d="M320 508 C377 508 352 724 409 724 H833" stroke="#2d6696" stroke-width="14" fill="none"/>
+      <path d="M868 724 l-43 25 v-50 Z"/>
+      <text x="632" y="675">Compiled</text>
+      <text class="rate" x="1176" y="758" font-size="115">85%</text>
+    </g>
+    <circle cx="320" cy="508" r="17"/>
+  </g>
+</svg>

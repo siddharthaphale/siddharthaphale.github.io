@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="fig-title fig-description" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+<title id="fig-title">Low entropy and group rewards in GRPO</title>
+<desc id="fig-description">The central bars illustrate a first-token distribution becoming concentrated. Dashed arrows indicate a possible feedback mechanism. In an all-failure group, reward variance and centered advantages are exactly zero, so the group supplies no reward gradient.</desc>
+<defs></defs>
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="none" stroke-width="0" />
+<g id="feedback" ><path d="M827,96 C944,128 1017,199 1041,259" stroke="#48657e" stroke-width="10" fill="none" stroke-dasharray="22 22"/>
+<path d="M1051,289L1061.09,239.91L1015.18,253.94Z" stroke="none" stroke-width="0" fill="#48657e" />
+<path d="M1045,513 C1011,603 934,668 827,697" stroke="#48657e" stroke-width="10" fill="none" />
+<path d="M793,705L841.5,717.64L829.89,671.07Z" stroke="none" stroke-width="0" fill="#48657e" />
+<path d="M407,705 C289,679 197,605 168,540" stroke="#48657e" stroke-width="10" fill="none" />
+<path d="M155,512L149.23,561.79L193.74,543.81Z" stroke="none" stroke-width="0" fill="#48657e" />
+<path d="M149,288 C178,205 244,136 340,106" stroke="#48657e" stroke-width="10" fill="none" stroke-dasharray="22 22"/>
+<path d="M374,96L325.09,85.06L338.32,131.2Z" stroke="none" stroke-width="0" fill="#48657e" />
+</g>
+<g id="first-token-probabilities" ><rect x="326" y="453.15" width="19" height="41.85" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="351" y="471.75" width="19" height="23.25" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="376" y="405.1" width="19" height="89.9" rx="1.3" fill="#2d6696" stroke="none" stroke-width="0" />
+<rect x="401" y="448.5" width="19" height="46.5" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="426" y="479.5" width="19" height="15.5" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="451" y="468.65" width="19" height="26.35" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="476" y="460.9" width="19" height="34.1" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="501" y="474.85" width="19" height="20.15" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<rect x="526" y="482.6" width="19" height="12.4" rx="1.3" fill="#729bc1" stroke="none" stroke-width="0" />
+<path d="M319,495L553,495" stroke="#728999" stroke-width="4" fill="none" />
+<rect x="657" y="481.05" width="19" height="13.95" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="682" y="490.35" width="19" height="4.65" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="707" y="262.81" width="19" height="232.19" rx="1.3" fill="#b15417" stroke="none" stroke-width="0" />
+<rect x="732" y="481.67" width="19" height="13.33" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="757" y="491.28" width="19" height="3.72" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="782" y="485.7" width="19" height="9.3" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="807" y="474.23" width="19" height="20.77" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="832" y="489.11" width="19" height="5.89" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<rect x="857" y="488.8" width="19" height="6.2" rx="1.3" fill="#dfa26d" stroke="none" stroke-width="0" />
+<path d="M650,495L884,495" stroke="#728999" stroke-width="4" fill="none" />
+<path d="M573,421L609.8,421" stroke="#48657e" stroke-width="8" fill="none" />
+<path d="M629,421L605,436L605,406Z" stroke="none" stroke-width="0" fill="#48657e" />
+</g>
+<g id="grpo" ><text x="600" y="109" font-size="68" font-weight="500" fill="#1a344a" text-anchor="middle" letter-spacing="-1" >Low entropy</text>
+<text x="1052" y="379" font-size="55" font-weight="500" fill="#b15417" text-anchor="middle" letter-spacing="-1" >All fail</text>
+<text x="1052" y="456" font-size="76" font-weight="400" fill="#1a344a" text-anchor="middle" font-family="STIX Two Text, Times New Roman, serif"><tspan font-style="italic">r</tspan><tspan baseline-shift="sub" font-size="70%"><tspan font-style="italic">i</tspan></tspan> = 0</text>
+<text x="600" y="739" font-size="82" font-weight="400" fill="#1a344a" text-anchor="middle" font-family="STIX Two Text, Times New Roman, serif">Var(<tspan font-style="italic">r</tspan>) = 0</text>
+<text x="149" y="379" font-size="55" font-weight="500" fill="#2d6696" text-anchor="middle" letter-spacing="-1" >No signal</text>
+<text x="149" y="456" font-size="76" font-weight="400" fill="#1a344a" text-anchor="middle" font-family="STIX Two Text, Times New Roman, serif"><tspan font-style="italic">A</tspan><tspan baseline-shift="sub" font-size="70%"><tspan font-style="italic">i</tspan></tspan> = 0</text>
+</g>
+</svg>

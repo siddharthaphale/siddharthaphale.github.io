@@ -1,0 +1,578 @@
+import { RecoveryBars, RepairFrames, RetryPrompt, RetryLoop, RecoveryCurve, PairedContrasts, FixedPrompt, EarlierRecovery, FixedPrior, RecoveryAcrossTasks, ModelComparison } from '../components/RepairFigures.jsx'
+
+<article className="lilian-post">
+
+<ArticleContents>
+<div className="inner">
+
+- [Why diagnose a failure?](#the-retry-loop-everyone-ships)
+- [The retry prompt](#failure-compiled-constraints)
+- [Experimental design](#comparing-retries)
+- [Advice vs. another try](#constraints-beat-resampling)
+- [Matching the error](#feedback-that-isnt-yours-works-just-as-well)
+- [Guidance on the first try](#dont-wait-for-the-first-failure)
+- [How guidance helps](#what-the-guidance-actually-does)
+- [Editing the failed program](#showing-the-model-its-own-code)
+- [Robustness checks](#does-it-hold-up-breadth-and-robustness)
+- [Changing the model](#model-boundaries)
+- [When advice hurts](#where-it-breaks)
+- [Takeaways](#takeaways)
+
+</div>
+</ArticleContents>
+
+<header className="post-header">
+  <h1 className="post-title">{props.title}</h1>
+  <div className="post-links">
+    <div className="post-meta">
+      <span>Siddharth Aphale &amp; Ayushman Singh</span>
+      <span>22 min<span className="read-label"> read</span></span>
+    </div>
+    <a className="paper" href="https://arxiv.org/abs/2611.06863" target="_blank" rel="noreferrer">arXiv</a>
+    <a className="code" href="https://github.com/siddharthaphale/roborepair" target="_blank" rel="noreferrer">Code</a>
+    <a className="poster" href="/blog/assets/roborepair/poster-roborepair.pdf" target="_blank" rel="noreferrer">Poster</a>
+  </div>
+</header>
+
+<div className="post-content">
+
+<h2 id="the-retry-loop-everyone-ships">How much does a failure diagnosis help?</h2>
+
+A *code-as-policy* agent [[1]](https://arxiv.org/abs/2209.07753) translates a request such as
+“Lift the red cube off the table” into a Python program that controls a robot. When the program
+fails, we can use the execution log to tell the model what went wrong and ask it to try again.
+
+Even with the same prompt, the model can generate better code on its next attempt. A fixed
+reminder about how to grasp a cube could also help. How much do we gain by tailoring the
+feedback to the specific failure?
+
+In one early trial, the first program told the gripper to close 15 cm above the cube’s centre.
+We reset the scene and told the model to move to the cube’s centre before closing the gripper.
+
+<figure id="grasp-retry">
+  <RepairFrames />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f8_filmstrip.svg" alt="The gripper closes above the cube on the first attempt. On the retry, it grasps and lifts the cube." />
+  <figcaption>From the same starting state, the first retry also succeeded <strong>without feedback</strong>.</figcaption>
+</figure>
+
+To measure how often each strategy worked, we revisited the same **252 initial failures** in
+simulated cube lifting and stacking. We gave the model no feedback, a fixed reminder for each
+task, or advice selected from the execution log.
+
+<h2 id="failure-compiled-constraints">What the model saw on the retry</h2>
+
+On the guided retry, the model received a single prompt. It saw neither the camera images
+nor its previous program. We used the execution log to select the highlighted instructions.
+
+<RetryPrompt />
+
+The robot tried to lift the cube without grasping it. Our rules assigned the label
+`missing_grasp`. That label and the available robot functions
+determined which instructions we added to the prompt. We call this lookup *compiling*
+the feedback. It requires no extra model call. The simulator doesn’t enforce the instructions.
+
+We wrote instructions for 14 failure categories, including dropping a cube after lifting
+(`released_after_lift`), inaccurate placement (`bad_placement`) and code errors such as
+`invalid_api` and `syntax_error`. The rules identified every fault we scripted for testing.
+We had no independent human review of the labels on failures the models produced.
+
+If a retry fails, we put the latest feedback first, remove duplicate instructions and cap
+the length of the feedback block. The task and the documentation for the robot’s programming
+interface (API) stay in every prompt. The previous program stays out unless we ask for an edit.
+
+<figure>
+  <RetryLoop />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f1a_loop.svg" alt="Retry-loop schematic: a failed program executes to a failure label, the label compiles to a feedback set, and a fresh program is regenerated; the loop accumulates over five retries" />
+  <figcaption>On each retry, the model uses the advice collected so far to write a fresh program.</figcaption>
+</figure>
+
+<h2 id="comparing-retries">How we compared retries</h2>
+
+Methods such as Reflexion [[2]](https://arxiv.org/abs/2303.11366) and Self-Refine
+[[3]](https://arxiv.org/abs/2303.17651) ask models to critique their work. Self-Debugging
+[[4]](https://arxiv.org/abs/2304.05128) lets a model inspect its code and the results of
+running it. On coding benchmarks, simply sampling another program can rival self-repair
+at the same compute budget [[5]](https://arxiv.org/abs/2306.09896).
+
+We wanted to separate the benefit of **task guidance** from the benefit of **diagnosing
+the failure**. First we compared tailored instructions with another try without feedback.
+Then we kept the advice relevant to the task and varied whether it matched the error.
+
+We used a simulated Panda arm in robosuite on MuJoCo [[6]](https://arxiv.org/abs/2009.12293).
+The program could query object positions directly. Our main model was Qwen2.5-Coder-7B
+[[7]](https://arxiv.org/abs/2409.12186). We also tested the 3B and 32B versions and
+DeepSeek-Coder-6.7B [[8]](https://arxiv.org/abs/2401.14196). We kept each model’s weights
+fixed throughout.
+
+An initial attempt and its retries form an *episode*. We reset the scene to its starting
+state before each retry and stopped at the first success or after five retries.
+**Recovery@5** is the fraction of the 252 initial failures the model solved within those
+five retries. The initial attempt is excluded from the retry count. Unlike pass@$k$, which
+estimates success from independent samples, Recovery@$k$ allows feedback from earlier attempts.
+
+Within each comparison, we kept the model, task, API, sampling settings and retry limit
+fixed. The names below match the figures. The paper calls **Dev Top-1 Template** the
+*Fixed Task Template*.
+
+Every prompt included the task and API documentation. Only **Direct+Compiled** gave the
+model its previous code.
+
+| Condition | Added guidance |
+|:---|:---|
+| Resample | No feedback |
+| **Compiled** | Instructions selected by the errors in this episode |
+| Different-Label Feedback | Advice from other failures on this task, with a different label whenever possible |
+| Other-Episode Feedback | Feedback from another episode of the same task at a similar stage of progress |
+| Dev Top-1 Template | One fixed reminder per task, chosen on development data |
+| Static-from-Start | The entire fixed reminder prompt, starting on the first attempt |
+| Direct+Compiled | The failed program, the compiled instructions and a request to edit the code |
+| Reflection | Critiques of the failed program from a separate model call |
+
+To choose the fixed reminders, we used 40 separate failures. For each task we picked the
+most common error whose instructions fit the goal. We then reused that reminder regardless
+of what went wrong.
+
+---
+
+<h2 id="constraints-beat-resampling">How much does advice help?</h2>
+
+Our original prompt mentioned a repair plan even when we gave the model none. That wording
+might have put Resample at a disadvantage. We removed the reference to the plan for the main
+comparison on the 252 held-out failures.
+
+With tailored advice the model recovered from **85.3%** of those failures, compared with
+**68.3%** when we simply asked for another program.
+
+<figure id="recovery-rates">
+  <RecoveryBars />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/headline.svg" alt="Recovery within five retries was 86.1% for both fixed and different-label advice, 85.3% for tailored advice, 68.3% without advice and 21.4% for editing." />
+  <figcaption>The robot recovered from about 86% of failures with either tailored advice or a fixed reminder.</figcaption>
+</figure>
+
+We computed differences from the unrounded results. The table shows the recovery rate
+for Compiled minus the rate for each alternative, in percentage points (pp), with paired
+95% bootstrap confidence intervals.
+
+| Comparator | What does the comparison test? | Δ recovery@5 (pp) |
+|:---|:---|---:|
+| Resample | Does advice help? | **+17.1** [+9.9, +24.2] |
+| Different-Label Feedback | Does the advice need to match the error? | −0.8 [−6.3, +4.8] |
+| Dev Top-1 Template | Does updating the advice help? | −0.8 [−6.7, +5.2] |
+| Direct+Compiled | Does writing fresh code help? | +63.9 [+56.7, +70.6] |
+
+Several failures came from the same scene. We repeated the bootstrap, keeping failures from
+each of 159 scene configurations together. The estimated advantage over Resample stayed at
+17.1 percentage points, with a 95% interval of 10.1 to 24.2 points. The development and
+evaluation sets still share some scenes, so we also tested new scenes separately.
+
+<figure>
+  <RecoveryCurve />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f1_passk_main.svg" alt="recovery@k curves: Compiled, Different-Label Feedback and Dev Top-1 Template track each other well above Resample at every retry; Direct+Compiled stays far below" />
+  <figcaption>When the model wrote fresh code, all three kinds of advice helped from the first retry.</figcaption>
+</figure>
+
+A longer prompt uses more tokens, but an early success saves the cost of another attempt.
+On average, Compiled used 1,920 tokens per episode and Resample used 2,233, counting prompts
+and completions. The average share of retries per episode that ran without errors or
+timeouts was 85% with advice and 80% without it. A program can run successfully and still
+leave the cube on the table.
+
+Would the advantage survive a hard limit on tokens? We replayed the recorded model calls in
+order. We counted a call only if the remaining budget could cover its prompt and the maximum
+allowed response.
+
+<figure>
+  <RecoveryCurve budget />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f6_budget_curves.svg" alt="Recovery against total token budget: Compiled, Different-Label Feedback and Dev Top-1 Template well above Resample; Direct+Compiled far below" />
+  <figcaption>Tailored advice improved recovery at every token budget we tested, even at 2,000 tokens per episode.</figcaption>
+</figure>
+
+In an earlier test on **700 new scenes**, we used the original instruction. The first program
+succeeded in 147 scenes (21.0%). All methods then started from the same 553 failures. Here we
+count **overall success** across all 700 scenes, including those solved on the first try.
+
+Within six executions, Compiled solved 92.9% of scenes and Resample solved 73.1%, a difference
+of 19.7 percentage points (95% interval 16.3 to 23.1). Compiled used 2,305 tokens per solved
+episode, compared with 3,562 for Resample. In an exploratory comparison in the same study,
+one fixed reminder per task reached 95.6% and used 2,160 tokens per solve.
+
+---
+
+<h2 id="feedback-that-isnt-yours-works-just-as-well">Does the advice need to match the failure?</h2>
+
+Suppose the robot drops the cube and we give the model instructions for a missed grasp.
+The advice still concerns the cube, but it describes a different mistake.
+
+For **Different-Label Feedback** we drew advice from other failures on the same task.
+We preferred episodes where the robot had made similar progress, and we chose a different
+error label whenever possible. We added feedback at the same rate as in Compiled, with the
+same length limit. We checked all 627 feedback records we selected in the main test. Every
+one described a different error from the one the robot had just made.
+
+With that advice, the model solved 86.1% of the 252 cases within five retries, compared with
+85.3% when the advice matched the error. The fixed reminder for each task also gave 86.1%
+recovery.
+
+<div className="callout callout-key">
+<span className="callout-label">How much could matching help?</span>
+
+We found no clear advantage to matching the advice. Compared with advice from a different
+error, the 95% confidence interval ran from **6.3 percentage points worse to 4.8 points
+better** for matched advice. Compared with the fixed reminder, it ran from 6.7 points worse
+to 5.2 points better.
+
+</div>
+
+<figure>
+  <PairedContrasts />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f9_paired_contrasts.svg" alt="Paired differences: Compiled minus Resample is +17.1 with an interval well above zero; Compiled minus Different-Label Feedback and minus Dev Top-1 Template are both -0.8 with intervals crossing zero" />
+  <figcaption>We found no clear advantage to matching the advice to the robot’s mistake.</figcaption>
+</figure>
+
+In earlier tests with the original instruction we tried several other ways to select
+advice. In each run Compiled recovered 89.7% of the 252 initial failures.
+
+| Control | How we chose the advice | Recovery@5 (%) |
+|:---|:---|---:|
+| Other-Episode Feedback | Borrow a sequence of instructions from another episode | 91.3 |
+| Different-Label Feedback | Choose a different error label when possible | 88.9 |
+| Permuted Labels | Replace each label using the same fixed mapping | 88.1 |
+| Initial-Label Only | Keep the first diagnosis for every retry | 89.3 |
+| Dev Top-1 Template | Give every episode of a task the same reminder | 93.7 |
+
+We also checked whether the robot stopped repeating the particular mistake we had flagged.
+Among failures on retries 2 through 5, the immediately preceding label recurred at similar
+rates with Compiled and Resample (64.0% and 65.4%). When we counted a repeat of *any* earlier
+label, the rates were 72.4% and 67.3%. We saw little sign that a diagnosis helped the model
+avoid that specific mistake. By this stage the two groups contained different sets of
+unsolved cases, so these comparisons are descriptive.
+
+---
+
+<h2 id="dont-wait-for-the-first-failure">Giving advice before the first attempt</h2>
+
+We planned a separate experiment on **another 700 scenes** and fixed the protocol before
+generating any programs. For **Static-from-Start** we used the entire fixed reminder prompt
+from the first attempt. The other methods began with the standard instruction to write a
+Python program using the API.
+
+The guided prompt raised first-attempt success from 19.3% to 36.9%. That left 442 failures
+to retry with the guided prompt and 565 with the standard prompt. Comparing recovery rates
+would mean comparing different sets of failures. Instead, we counted how many of the same
+700 scenes each method solved within six attempts. To calculate tokens per solve, we
+divided the tokens spent on all 700 scenes by the number of scenes solved.
+
+<figure>
+  <FixedPrompt />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f10_static_start.svg" alt="Static-from-Start lifts initial success from 19.3 to 36.9 and reaches 92.4 overall, against 90.1 for the after-failure template, 89.6 for Compiled and 73.1 for Resample; it also has the lowest tokens per solved episode" />
+  <figcaption>Giving the reminder up front nearly doubled first-attempt success and used the fewest tokens per solve.</figcaption>
+</figure>
+
+The model solved 92.4% of scenes with the fixed prompt from the start, 90.1% with the fixed
+reminder after failure and 89.6% with Compiled. Without feedback it solved 73.1%.
+Static-from-Start led Compiled by 2.9 percentage points. The difference was not statistically
+significant after correcting for multiple comparisons (Holm-adjusted $p{=}0.13$).
+
+<div className="callout callout-intuition">
+<span className="callout-label">What changed in the prompt?</span>
+
+We reused the retry prompt word for word. That meant a longer instruction for writing the
+program and even the heading `attempt 0 failed` before the robot had made its first move.
+The full prompt gave us the lowest token cost per solve. We can’t tell how much of that
+came from the advice, the wording or the timing.
+
+</div>
+
+If we can change the opening prompt, we’d test a fixed reminder there first. Selecting
+instructions after a failure may still help when the initial prompt is fixed or the right
+advice depends on something we learn during execution.
+
+---
+
+<h2 id="what-the-guidance-actually-does">What makes an instruction useful?</h2>
+
+A reminder to “re-read the program and check it carefully before finishing” says little
+about how to grasp a cube. A reminder to look up the cube’s position before closing the gripper
+tells the model what to do next. We tested that distinction on two tasks for the 7B model. In the lift
+task we moved the cube’s starting position. In the stack task we added an irrelevant object
+to the list the program could query.
+
+We kept the MUST and NEVER format and varied the text. **Placebo Imperatives** gave generic
+advice about writing code. **Task Recipe** spelled out the steps of a reference program.
+**Dominant Template** used the instructions for the most frequent failure in each setting.
+The numbers show the percentage of initial failures solved within five retries.
+
+| Condition | 7B lift + position shift ($n{=}56$) | 7B stack + distractor ($n{=}60$) |
+|:---|---:|---:|
+| Resample | 73.2 | 68.3 |
+| **Compiled** | 94.6 | 95.0 |
+| Placebo Imperatives | 46.4 | 35.0 |
+| Task Recipe | 100.0 | 98.3 |
+| Dominant Template | 98.2 | 98.3 |
+
+<div className="callout callout-warn">
+<span className="callout-label">A poor comparison can exaggerate the gain</span>
+
+Generic instructions reduced recovery by 26.8 percentage points on lifting and 33.3 points
+on stacking compared with Resample. Using only this prompt as a baseline would have made
+the task instructions look far more effective.
+
+</div>
+
+The recipe and the single most common template both gave high recovery rates. Would a more
+complete list help? In an earlier study on the 252 initial failures, we combined every
+template that fit the task into one prompt. Recovery fell 36.1 percentage points below
+Resample.
+
+<figure>
+  <EarlierRecovery />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f7_c2_spectrum.svg" alt="Every earlier-phase condition on the main bank with intervals: the fixed template, initial-label, different-label and permuted-label conditions sit with Compiled; placebo, all-template union and previous-code conditions sit far below Resample" />
+  <figcaption>The robot recovered more often with one reminder per task than with all the reminders combined.</figcaption>
+</figure>
+
+In the main experiment, we also tried repeating the API’s execution rules in the space
+reserved for feedback. Recovery in this exploratory test was 61.1%, below Resample’s
+68.3% and 24.2 percentage points behind Compiled.
+
+Consider the last step of each task. To finish a lift, the robot must still be holding
+the cube. To finish a stack, it has to let go.
+
+We tried one fixed prompt across tasks for each model. It helped on both stacking tests.
+But on the 7B lift task the model solved only 10.7% of failures, 62.5 percentage points
+below Resample. The prompt included an instruction to call `place_on`, which releases the
+cube. Following it can undo a successful lift.
+
+<figure>
+  <FixedPrior />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f3_granularity.svg" alt="Recovery@5 bars on four settings for Resample, Compiled, Other-Episode Feedback, Cross-Task Feedback and a Static Prior: the static prior is highest on both stack settings but falls to 10.7 on 7B lift with pose shift" />
+  <figcaption>For the 7B model, the same prompt ranked first on stacking and last on lifting.</figcaption>
+</figure>
+
+### When the advice helped
+
+Across 726 initial failures per method, Compiled solved 40.9% on the first retry,
+compared with 24.1% for Resample. At that point, the only feedback the model had
+seen was about the initial failure.
+
+Looking at the programs themselves, we saw fewer distinct plans per episode with Compiled
+(1.73 versus 2.30). After a program failed to run, the next one ran 65.4% of the time with
+Compiled and 51.6% with Resample. Even among retries that failed, 23.2% reached a later
+step in the task with Compiled, compared with 16.7% with Resample. The methods solved
+different episodes along the way, so we treat these later comparisons as descriptive.
+
+### Which mistakes left room for improvement?
+
+We grouped the original 252 failures by their first error. The three most common labels
+accounted for 84.5% of the cases. The table shows recovery within five retries for the
+five most frequent labels.
+
+| Initial failure label | $n$ | Resample (%) | Compiled (%) | Δ (pp) |
+|:---|---:|---:|---:|---:|
+| `failed_grasp` | 82 | 64.6 | 91.5 | +26.8 |
+| `target_not_localized` | 69 | 76.8 | 92.8 | +15.9 |
+| `missing_grasp` | 62 | 83.9 | 88.7 | +4.8 |
+| `released_after_lift` | 23 | 56.5 | 73.9 | +17.4 |
+| `invalid_api` | 10 | 40.0 | 90.0 | +50.0 |
+
+When the program skipped the grasp (`missing_grasp`), another try alone solved 83.9% of
+cases. Advice added 4.8 points. When the program tried to grasp the cube and missed
+(`failed_grasp`), advice added 26.8 points. When the robot dropped the cube after lifting it
+(`released_after_lift`), the difference was 17.4 points across 23 failures. The largest
+difference, 50 points for `invalid_api`, came from just ten cases.
+
+---
+
+<h2 id="showing-the-model-its-own-code">Should the model edit its previous program?</h2>
+
+If the gripper opens one line too soon, moving that line might seem easier than writing
+the whole program again. We gave the model its previous program, the same compiled advice
+and a request to edit the code. In the main test this method, **Direct+Compiled**, recovered
+21.4% of the 252 failures. With the same advice and a fresh program the model recovered
+85.3%. Even with a limit of 2,000 tokens per episode, writing a fresh program led by
+25.4 percentage points.
+
+In an earlier run with the original instruction we also tested **Reflection Repair**,
+which included the failed program, a critique and the execution log. To measure how much
+the code changed between attempts, we compared the programs' abstract syntax trees (ASTs)
+after standardizing variable names and rounding numeric values. Smaller distances mean
+more similar code.
+
+| Condition | Previous code? | Recovery@5 (%) | Total tokens per episode | AST distance |
+|:---|:---:|---:|---:|---:|
+| **Compiled** | No | **89.7** | 1,786 | 0.62 |
+| Reflection Repair | Yes | 25.0 | 8,631 | 0.14 |
+| Direct+Compiled | Yes | 21.4 | 4,528 | 0.08 |
+
+Across the methods we tested, distances ranged from 0.08 to 0.14 for edits and from 0.62
+to 0.68 for fresh programs. The edits stayed close to the failed program. Seeing the code
+might have steered the model back toward its earlier mistake, but we also changed the
+instruction to ask for an edit. Either change could have affected recovery.
+
+We tried a separate version of **Reflection** in which only the model call that wrote the
+critique saw the failed program and its execution log. The next call received the accumulated
+critiques and wrote fresh code. In that earlier run, Reflection recovered 56.0% of failures,
+compared with 70.6% for Resample. It took 98.9 minutes to run, 3.5 times as long as Compiled
+at 28.0 minutes.
+
+Adding a critique to the compiled instructions also reduced recovery, by 41.1 percentage
+points on lifting with a position shift and 11.7 points on stacking with a distractor.
+When we used a 32B model for the critique and kept the 7B model for writing code, the
+results depended on the task. Compared with Resample, recovery fell 17.9 points on lifting
+and rose 13.3 on stacking. We’d test editing and reflection again before drawing conclusions
+about other models or prompts.
+
+---
+
+<h2 id="does-it-hold-up-breadth-and-robustness">How well do the results carry over?</h2>
+
+We expanded the test to four tasks and two sizes of Qwen2.5-Coder, 3B and 7B. Before running
+this study, we set a rule for which results to combine. We included settings where the first
+attempt succeeded between 10% and 70% of the time. This gave us a set of tasks the model
+could sometimes solve and enough failures to compare retries.
+
+We combined seven settings ($n{=}354$ initial failures) using the original instruction.
+Compiled improved recovery over Resample by **18.1 percentage points** (95% interval
+13.3 to 22.9). Compared with feedback from another
+episode of the same task, the difference was 2.3 points (95% interval −1.1 to +5.6).
+
+<details className="derivation">
+<summary>Results by task, model and robot interface</summary>
+
+The table shows recovery within five retries as a percentage of initial failures.
+The last column gives Compiled minus Resample in percentage points. “Pool” marks the seven
+settings in the combined analysis. We report the other settings and the lower-level robot
+interface separately.
+
+A pose shift moves the objects at the start. A distractor adds an irrelevant object to the API.
+A paraphrase changes the wording of the request. The primitive API lets the model call `lift`
+and `place_on` directly. The position API leaves it to the program to carry out those actions
+using motion and gripper commands.
+
+| Model | Setting | API | Pool | $n$ | Resample | Compiled | Other-episode | Δ (pp) |
+|:---|:---|:---|:---:|---:|---:|---:|---:|---:|
+| 7B | lift + pose shift | primitive | yes | 56 | 73.2 | 94.6 | 98.2 | +21.4 |
+| 7B | lift + distractor | primitive | yes | 48 | 62.5 | 85.4 | 85.4 | +22.9 |
+| 7B | stack + paraphrase | primitive | yes | 49 | 83.7 | 95.9 | 89.8 | +12.2 |
+| 7B | stack + distractor | primitive | yes | 60 | 68.3 | 95.0 | 90.0 | +26.7 |
+| 3B | lift | primitive | yes | 52 | 78.8 | 100.0 | 98.1 | +21.2 |
+| 3B | cube-to-zone | primitive | yes | 44 | 88.6 | 97.7 | 90.9 | +9.1 |
+| 3B | place-in-bin | primitive | yes | 45 | 84.4 | 93.3 | 93.3 | +8.9 |
+| 7B | stack + pose shift | primitive | no | 60 | 58.3 | 95.0 | 93.3 | +36.7 |
+| 3B | stack | primitive | no | 60 | 48.3 | 71.7 | 60.0 | +23.3 |
+| 7B | cube-to-zone | position | no | 60 | 70.0 | 100.0 | 100.0 | +30.0 |
+| 7B | place-in-bin | position | no | 60 | 93.3 | 93.3 | 100.0 | 0.0 |
+
+Three additional 7B settings exceeded the upper limit, so we skipped the retry comparison.
+First-attempt success reached 72.5% for moving a cube into a zone, 87.5% for placing an object
+in a bin and 82.5% for lifting with a reworded request. That last rate was about 19% with
+the original wording. Even when the physical task stays the same, the wording can change
+which cases reach the retry stage.
+
+</details>
+
+<figure>
+  <RecoveryAcrossTasks />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f2_forest_breadth.svg" alt="Forest plot of Compiled minus Resample: the seven pooled breadth settings and their +18.1 pooled diamond, plus additional task, API, pose-noise, model and boundary studies shown separately" />
+  <figcaption>Across seven settings, tailored advice raised recovery by 18.1 percentage points over retrying without advice.</figcaption>
+</figure>
+
+We then varied how we generated the code, what the program could see and which functions
+it could call.
+
+- **Random seeds.** We ran three seeds each for lifting with a position shift and stacking with a distractor. Compiled led Resample in all six comparisons, by 10.7 to 26.7 percentage points. No seed showed a clear advantage for matching the error label.
+- **Noisy positions.** We added random noise to each position the program read, with a standard deviation of 5 mm per coordinate. Compiled led Resample by 16.7 points on lifting and 10.0 on stacking. Only the interval for lifting excluded zero.
+- **Fewer built-in functions.** Without `lift` and `place_on`, Compiled gained 30.0 points over Resample on cube-to-zone. Both methods solved 93.3% of the place-in-bin failures.
+
+**Changing the sampling temperature reversed one result.** Temperature controls how strongly
+the model favors its most likely next token. We tried 0.2 and 1.0 on the same two tasks
+as in the seed tests. Compiled improved recovery by 25.0 to 39.3 percentage points in three
+of the four comparisons. At 0.2 on lifting with a position shift, Resample already solved
+most failures and Compiled fell **19.6 points below it**.
+
+---
+
+<h2 id="model-boundaries">Changing the model</h2>
+
+We saw the clearest gains with Qwen2.5-Coder-3B and 7B. Of the other two models, one
+struggled to write programs that ran. The other already solved nearly every case on its own.
+Each model faced a different set of failures, so we can’t isolate the effect of model size.
+
+<figure>
+  <ModelComparison />
+  <ArticleImage originalOnly src="/blog/assets/roborepair/f5_window.svg" alt="Compiled minus Resample by model in separate studies: DeepSeek-6.7B +9.2 with an interval crossing zero, Qwen-3B +22.3, Qwen-7B +17.1, Qwen-32B +0.0" />
+  <figcaption>Tailored advice helped most in the tests with Qwen’s 3B and 7B models.</figcaption>
+</figure>
+
+**DeepSeek-Coder-6.7B** succeeded on just 5.0% and 8.8% of initial attempts across the two
+tasks, below our 10% cutoff. With Resample, only 50.8% of the retries on lifting ran to
+completion. Across both tasks, Compiled recovered 50.8% of failures and Resample recovered
+41.7%. The estimated gain of 9.2 percentage points had a wide 95% interval, from −1.7 to
++20.0 points.
+
+**Qwen2.5-Coder-32B** solved all 80 lifting scenes on the first attempt. On stacking,
+Compiled and Resample solved the same 52 of 55 failures within five retries. Compiled used
+about 14% fewer tokens to generate the code, 223 per episode versus 259, excluding prompts.
+Whether a larger model would benefit from feedback on harder tasks or with fewer retries
+remains open.
+
+---
+
+<h2 id="where-it-breaks">When the gripper closes on empty space</h2>
+
+Imagine replacing the cube with a round nut. The robot has to pick it up by the rim and
+slip it over a peg. The instruction for `failed_grasp` tells the model to move the gripper
+to the **center** of the object and close it. On the cube that puts the fingers around
+the block. On the nut it points them at the hole.
+
+We tested this task, NutAssemblyRound, on 40 initial failures. Resample solved 97.5% and
+Compiled solved 82.5%, a drop of 15.0 percentage points (95% interval −27.5 to −2.5).
+The programs ran to completion at similar rates, 84.9% for Resample and 85.1% for Compiled.
+The grasp instruction is a plausible explanation for the drop. We’d need to change that
+instruction alone to measure its effect.
+
+Here the source of the feedback did seem to matter. Advice from another episode gave
+62.5% recovery, 20 percentage points below Compiled. The model still did best with no advice.
+
+We also tried opening a hinged door. With just 1.3% success on the first attempt, that task
+fell below our threshold for a retry comparison.
+
+---
+
+## Takeaways
+
+On the cube tasks, a short reminder helped the robot recover about as often as advice
+tailored to its mistake. The wording mattered. An instruction to grasp the center made
+sense for a cube, but on a ring it pointed the gripper at the hole.
+
+<div className="callout callout-recipe">
+<span className="callout-label">How to test a repair loop</span>
+
+1. **Try a fixed reminder.** Check that it fits the object and the goal. Test it from the first attempt.
+2. **Isolate the value of diagnosis.** On the same failures, compare tailored advice with a fixed reminder, advice for a different error and no feedback.
+3. **Compare edits with fresh programs.** Give both methods the same advice. Measure recovery at equal retry limits and again at equal token budgets, including prompts.
+
+</div>
+
+Our experiments reset the environment before each retry. In physical settings, a failed
+attempt can change the state of the task itself. Understanding when an agent needs to
+diagnose its failure, adapt its strategy, or simply try again remains an important
+question for autonomous recovery.
+
+---
+
+## References
+
+<ol className="references">
+  <li>Liang et al. <a href="https://arxiv.org/abs/2209.07753" target="_blank" rel="noreferrer">"Code as Policies: Language Model Programs for Embodied Control."</a> <em>ICRA</em>, 2023.</li>
+  <li>Shinn et al. <a href="https://arxiv.org/abs/2303.11366" target="_blank" rel="noreferrer">"Reflexion: Language Agents with Verbal Reinforcement Learning."</a> <em>NeurIPS</em>, 2023.</li>
+  <li>Madaan et al. <a href="https://arxiv.org/abs/2303.17651" target="_blank" rel="noreferrer">"Self-Refine: Iterative Refinement with Self-Feedback."</a> <em>NeurIPS</em>, 2023.</li>
+  <li>Chen et al. <a href="https://arxiv.org/abs/2304.05128" target="_blank" rel="noreferrer">"Teaching Large Language Models to Self-Debug."</a> <em>ICLR</em>, 2024.</li>
+  <li>Olausson et al. <a href="https://arxiv.org/abs/2306.09896" target="_blank" rel="noreferrer">"Is Self-Repair a Silver Bullet for Code Generation?"</a> <em>ICLR</em>, 2024.</li>
+  <li>Zhu et al. <a href="https://arxiv.org/abs/2009.12293" target="_blank" rel="noreferrer">"robosuite: A Modular Simulation Framework and Benchmark for Robot Learning."</a> 2020.</li>
+  <li>Hui et al. <a href="https://arxiv.org/abs/2409.12186" target="_blank" rel="noreferrer">"Qwen2.5-Coder Technical Report."</a> 2024.</li>
+  <li>Guo et al. <a href="https://arxiv.org/abs/2401.14196" target="_blank" rel="noreferrer">"DeepSeek-Coder: When the Large Language Model Meets Programming — The Rise of Code Intelligence."</a> 2024.</li>
+</ol>
+
+</div>
+
+</article>
